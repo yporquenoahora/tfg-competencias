@@ -246,27 +246,70 @@
     ];
 
     // Propuestas orientativas: dos últimas observaciones del mismo indicador y módulo.
-    $: propuestasRefuerzo = [...new Set(historialModulo.map(v => v.indicadorId))]
-        .map(id => {
-            const registros = historialModulo
-                .filter(v => Number(v.indicadorId) === Number(id))
-                .sort((a, b) => new Date(b.fecha) - new Date(a.fecha) || b.id - a.id);
-            const [ultima, anterior] = registros;
-            if (!ultima || Number(ultima.nivel) > 2) return null;
-            const prioritaria = Boolean(anterior && Number(anterior.nivel) <= 2);
-            const descripcionIndicador = ultima.indicador?.descripcion ?? 'el indicador observado';
-            return {
-                indicadorId: Number(id),
-                indicador: descripcionIndicador,
-                estado: prioritaria ? 'revision_prioritaria' : 'atencion_inicial',
-                nivelActual: ultima.nivel,
-                objetivo: `Mejorar el desempeño en: ${descripcionIndicador}`,
-                descripcion: prioritaria
-                    ? `Acordar con el estudiante una secuencia breve de tareas, proporcionar una guía de apoyo y observar nuevamente el indicador en dos actividades. Registrar las evidencias y ajustar el apoyo según los resultados.`
-                    : `Revisar con el estudiante las dificultades observadas, ofrecer una pauta concreta de trabajo y realizar una nueva observación en la siguiente actividad.`,
-            };
-        })
-        .filter(Boolean);
+    
+    // Propuestas generadas por el motor de análisis del backend.
+    let propuestasRefuerzo = [];
+    let cargandoPropuestas = false;
+    let errorPropuestas = '';
+    let versionPropuestas = 0;
+
+    $: void cargarPropuestas(
+        estudianteElegido,
+        imparticionElegida,
+        historialModulo,
+        cargandoHistorial
+    );
+
+    async function cargarPropuestas(
+        estudianteId,
+        imparticionId,
+        valoraciones,
+        historialPendiente
+    ) {
+        const version = ++versionPropuestas;
+
+        propuestasRefuerzo = [];
+        errorPropuestas = '';
+
+        cargandoPropuestas = Boolean(
+            estudianteId && imparticionId
+        );
+
+        if (!cargandoPropuestas || historialPendiente) {
+            return;
+        }
+
+        try {
+            const parametros = new URLSearchParams({
+                imparticionId: String(imparticionId)
+            });
+
+            const datos = await api(
+                `/estudiantes/${encodeURIComponent(estudianteId)}/propuestas-refuerzo?${parametros}`
+            );
+
+            if (!Array.isArray(datos)) {
+                throw new Error(
+                    'Formato de propuestas no válido'
+                );
+            }
+
+            if (version === versionPropuestas) {
+                propuestasRefuerzo = datos;
+            }
+
+        } catch (error) {
+            if (version === versionPropuestas) {
+                errorPropuestas = error.message;
+            }
+
+        } finally {
+            if (version === versionPropuestas) {
+                cargandoPropuestas = false;
+            }
+        }
+    }
+
 
     function abrirPanel(nombre) {
         panelLateral = nombre;
@@ -1153,6 +1196,29 @@
                         </div>
                     {/if}
                 {:else}
+
+                    {#if cargandoPropuestas}
+                        <p role="status">
+                            Consultando propuestas de refuerzo...
+                        </p>
+                    {:else if errorPropuestas}
+                        <p role="alert">
+                            No se pudieron recuperar las propuestas:
+                            {errorPropuestas}
+                        </p>
+
+                        <button
+                            type="button"
+                            onclick={() => cargarPropuestas(
+                                estudianteElegido,
+                                imparticionElegida,
+                                historialModulo,
+                                cargandoHistorial
+                            )}
+                        >
+                            Reintentar consulta
+                        </button>
+                    {/if}
                     <PlanesRefuerzo
                         {planes}
                         cargando={cargandoPlanes}
