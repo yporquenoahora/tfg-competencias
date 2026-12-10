@@ -1,3 +1,5 @@
+import { esDificultad } from './analisis/configuracion.js';
+
 export function intervalo(desde, hasta) {
   function fecha(valor) {
     if (!valor) return null;

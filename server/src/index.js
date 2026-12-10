@@ -8,17 +8,17 @@ import { prisma } from './db.js';
 import { catalogoCurricular } from './catalogoCurricular.js';
 
 import {
-    REGLAS_SEGUIMIENTO,
-    ESTADOS_SEGUIMIENTO,
-    esDificultad
+  REGLAS_SEGUIMIENTO,
+  ESTADOS_SEGUIMIENTO,
+  esDificultad
 } from './analisis/configuracion.js';
 
 import {
-    clasificarDificultad
+  clasificarDificultad
 } from './analisis/deteccion.js';
 
 import {
-    generarPropuestas
+  generarPropuestas
 } from './analisis/intervencion.js';
 
 const app = express();
@@ -269,8 +269,8 @@ app.get('/api/grupos', async (req, res) => {
 app.post('/api/grupos', async (req, res) => {
   const { nombre, curso, ciclo } = req.body ?? {};
   if (typeof nombre !== 'string' || !nombre.trim() ||
-      typeof curso !== 'string' || !/^\d{4}\/\d{4}$/.test(curso) ||
-      !ciclosCatalogo.has(ciclo)) {
+    typeof curso !== 'string' || !/^\d{4}\/\d{4}$/.test(curso) ||
+    !ciclosCatalogo.has(ciclo)) {
     return res.status(400).json({ error: 'Indica el nombre, el ciclo y el curso académico (AAAA/AAAA)' });
   }
   try {
@@ -381,8 +381,8 @@ async function descriptorValoracion(db, indicadorId, nivel) {
 app.post('/api/valoraciones/bloque', async (req, res) => {
   const { estudianteIds, imparticionId, indicadorId, nivel, observacion = '' } = req.body ?? {};
   if (!Array.isArray(estudianteIds) || !estudianteIds.length || estudianteIds.length > 500 ||
-      ![...estudianteIds, imparticionId, indicadorId].every((id) => Number.isSafeInteger(id) && id > 0) ||
-      !Number.isInteger(nivel) || nivel < 1 || nivel > 4 || typeof observacion !== 'string') {
+    ![...estudianteIds, imparticionId, indicadorId].every((id) => Number.isSafeInteger(id) && id > 0) ||
+    !Number.isInteger(nivel) || nivel < 1 || nivel > 4 || typeof observacion !== 'string') {
     return res.status(400).json({ error: 'Selecciona alumnos, indicador y un nivel entre 1 y 4' });
   }
 
@@ -401,10 +401,12 @@ app.post('/api/valoraciones/bloque', async (req, res) => {
       if (matriculas !== ids.length) return null;
       const descriptor = await descriptorValoracion(tx, indicadorId, nivel);
       const fecha = new Date();
-      return tx.valoracion.createMany({ data: ids.map((estudianteId) => ({
-        estudianteId, imparticionId, indicadorId, nivel, fecha,
-        observacion: observacion.trim() || null, ...descriptor,
-      })) });
+      return tx.valoracion.createMany({
+        data: ids.map((estudianteId) => ({
+          estudianteId, imparticionId, indicadorId, nivel, fecha,
+          observacion: observacion.trim() || null, ...descriptor,
+        }))
+      });
     });
     if (!resultado) {
       return res.status(400).json({ error: 'Comprueba que todos los alumnos y el indicador pertenecen a la impartición' });
@@ -524,9 +526,9 @@ app.post('/api/valoraciones', async (req, res) => {
       const { actividadId, titulo, descripcion, referencia, unidad } = ejercicio;
       const tituloValido = typeof titulo === 'string' && titulo.trim().length > 0 && titulo.trim().length <= 150;
       if ((unidad != null && (!Number.isInteger(unidad) || unidad < 1 || unidad > 99)) || evidenciaId != null || (actividadId == null ? !tituloValido : !Number.isSafeInteger(actividadId) || actividadId <= 0) ||
-          typeof descripcion !== 'string' || !descripcion.trim() || descripcion.length > 2000 ||
-          (referencia != null && (typeof referencia !== 'string' || referencia.length > 2000 ||
-            (referencia.trim() && !/^https?:$/i.test(URL.parse(referencia.trim())?.protocol ?? ''))))) {
+        typeof descripcion !== 'string' || !descripcion.trim() || descripcion.length > 2000 ||
+        (referencia != null && (typeof referencia !== 'string' || referencia.length > 2000 ||
+          (referencia.trim() && !/^https?:$/i.test(URL.parse(referencia.trim())?.protocol ?? ''))))) {
         return res.status(400).json({ error: 'Indica un ejercicio, una descripción y, si lo necesitas, un enlace HTTP o HTTPS válido' });
       }
       if (actividadId != null && !await prisma.actividad.findFirst({ where: { id: actividadId, imparticionId } })) {
@@ -550,7 +552,7 @@ app.post('/api/valoraciones', async (req, res) => {
         nivel,
         ...(rubricaId != null && { rubrica: { connect: { id: rubricaId } } }),
         descriptorAplicado,
-        motivo: nivel <= 2 ? motivo ?? null : null,
+        motivo: esDificultad(nivel) ? motivo ?? null : null,
         observacion: observacion?.trim() || null,
         ...(nuevaEvidencia ? { evidencia: { create: nuevaEvidencia } }
           : evidenciaId != null ? { evidencia: { connect: { id: evidenciaId } } } : {}),
@@ -570,8 +572,8 @@ app.patch('/api/valoraciones/:id', async (req, res) => {
   const id = Number(req.params.id);
   const { estudianteId, imparticionId, nivel, observacion } = req.body ?? {};
   if (![id, estudianteId, imparticionId].every((n) => Number.isSafeInteger(n) && n > 0) ||
-      !Number.isInteger(nivel) || nivel < 1 || nivel > 4 ||
-      typeof observacion !== 'string' || observacion.length > 2000) {
+    !Number.isInteger(nivel) || nivel < 1 || nivel > 4 ||
+    typeof observacion !== 'string' || observacion.length > 2000) {
     return res.status(400).json({ error: 'Completa el nivel y revisa la observación' });
   }
   try {
@@ -641,7 +643,7 @@ function datosHito(body) {
   const { fecha, titulo, nota = '' } = body ?? {};
   const { inicio } = intervalo(fecha);
   if (!inicio || typeof titulo !== 'string' || !titulo.trim() ||
-      titulo.trim().length > 120 || typeof nota !== 'string' || nota.trim().length > 500) {
+    titulo.trim().length > 120 || typeof nota !== 'string' || nota.trim().length > 500) {
     throw new RangeError('Indica una fecha y un título de hasta 120 caracteres. La nota admite 500.');
   }
   return { fecha: inicio, titulo: titulo.trim(), nota: nota.trim() };
@@ -697,7 +699,7 @@ function resumirQuincenaAlumnos(pares) {
     const id = Number(clave.split('/')[0]);
     const alumno = resumen.get(id) ?? { id, observados: 0, dificultad: 0 };
     alumno.observados++;
-    if (nivel <= 2) alumno.dificultad++;
+    if (esDificultad(nivel)) alumno.dificultad++;
     resumen.set(id, alumno);
   }
   return [...resumen.values()];
@@ -714,7 +716,8 @@ app.get('/api/curso/atascos', async (req, res) => {
     const datos = await prisma.valoracion.findMany({
       where: { imparticion: { curso }, evidencia: { actividad: { unidad: { not: null } } } },
       orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
-      select: { estudianteId: true, indicadorId: true, nivel: true, motivo: true,
+      select: {
+        estudianteId: true, indicadorId: true, nivel: true, motivo: true,
         imparticion: { select: { id: true, nombreModulo: true, grupo: { select: { id: true, nombre: true } } } },
         evidencia: { select: { id: true, actividad: { select: { unidad: true, titulo: true } } } },
       },
@@ -779,7 +782,7 @@ app.get('/api/curso/seguimiento', async (req, res) => {
         if (ventana.pares.has(clave)) continue;
         ventana.pares.set(clave, v.nivel);
         ventana.observados.add(v.estudianteId);
-        if (v.nivel <= 2) ventana.dificultad.add(v.estudianteId);
+        if (esDificultad(v.nivel)) ventana.dificultad.add(v.estudianteId);
       }
       return {
         id: i.id, grupoId: i.grupoId, grupo: i.grupo.nombre, modulo: i.nombreModulo,
@@ -788,7 +791,7 @@ app.get('/api/curso/seguimiento', async (req, res) => {
         total: matriculados.size,
         hitos: i.hitosRevision.map((hito) => ({
           ...hito, fecha: hito.fecha.toISOString().slice(0, 10),
-          quincena: Math.floor((hito.fecha - inicio) / (14 * 86400000)),
+          quincena: Math.floor((hito.fecha - inicio) / (REGLAS_SEGUIMIENTO.DIAS_VENTANA * REGLAS_SEGUIMIENTO.MS_DIA)),
         })),
         ventanas: [...ventanas].map(([indice, v]) => ({
           indice, observados: v.observados.size, dificultad: v.dificultad.size,
@@ -802,7 +805,8 @@ app.get('/api/curso/seguimiento', async (req, res) => {
       where: { curso }, select: { id: true, nombre: true }, orderBy: { nombre: 'asc' },
     });
     const gruposConModulo = new Set(filas.map((fila) => fila.grupoId));
-    res.json({ inicio, fin, filas,
+    res.json({
+      inicio, fin, filas,
       gruposSinModulo: gruposDelCurso.filter(({ id }) => !gruposConModulo.has(id)),
     });
   } catch (error) {
@@ -882,6 +886,7 @@ app.get('/api/imparticiones/:id/seguimiento', async (req, res) => {
     }
 
 
+
     const variaciones = new Map();
     const dificultades = [];
     const atencionesIniciales = [];
@@ -889,38 +894,51 @@ app.get('/api/imparticiones/:id/seguimiento', async (req, res) => {
     for (const registros of grupos.values()) {
       if (registros.length === 0) continue;
 
-      // Ya están ordenados del más reciente al más antiguo.
       const [ultima, anterior] = registros;
 
+      // Conservar el cálculo de evolución existente.
       if (anterior && (!inicio || ultima.fecha >= inicio)) {
-        variaciones.set(ultima.estudianteId, (variaciones.get(ultima.estudianteId) ?? 0) + ultima.nivel - anterior.nivel);
+        variaciones.set(
+          ultima.estudianteId,
+          (variaciones.get(ultima.estudianteId) ?? 0)
+          + ultima.nivel - anterior.nivel
+        );
       }
 
-      if ((inicio && ultima.fecha < inicio) || ultima.nivel > 2) continue;
+      // La última observación debe pertenecer al periodo.
+      if (inicio && ultima.fecha < inicio) continue;
+
+      // Aplicar el algoritmo centralizado.
+      const clasificacion = clasificarDificultad(registros);
+
+      if (
+        clasificacion.estado === ESTADOS_SEGUIMIENTO.SIN_ALERTA ||
+        clasificacion.estado === ESTADOS_SEGUIMIENTO.SIN_EVIDENCIA
+      ) {
+        continue;
+      }
 
       const aviso = {
         estudianteId: ultima.estudianteId,
         estudiante: ultima.estudiante.nombre,
         indicadorId: ultima.indicadorId,
         indicador: ultima.indicador.descripcion,
-        nivelActual: ultima.nivel,
-        nivelAnterior: anterior?.nivel ?? null,
-        fechaUltimaValoracion: ultima.fecha,
-        numeroValoraciones: registros.length
+        ...clasificacion
       };
 
-      if (anterior && anterior.nivel <= 2) {
-        dificultades.push({
-          ...aviso,
-          estado: 'revision_prioritaria'
-        });
-      } else {
-        atencionesIniciales.push({
-          ...aviso,
-          estado: 'atencion_inicial'
-        });
+      if (
+        clasificacion.estado ===
+        ESTADOS_SEGUIMIENTO.REVISION_PRIORITARIA
+      ) {
+        dificultades.push(aviso);
+      } else if (
+        clasificacion.estado ===
+        ESTADOS_SEGUIMIENTO.ATENCION_INICIAL
+      ) {
+        atencionesIniciales.push(aviso);
       }
     }
+
 
     const estudiantesPrioritarios = new Set(
       dificultades.map(item => item.estudianteId)
@@ -997,8 +1015,10 @@ app.get('/api/imparticiones/:id/seguimiento', async (req, res) => {
       perfiles: agruparPerfiles(estudiantes, porIndicador).map((perfil) => ({
         ...perfil, alumnos: perfil.alumnos.map((alumno) => {
           const cambio = variaciones.get(alumno.id);
-          return { ...alumno, tendencia: cambio == null ? 'insuficiente' :
-            cambio > 0 ? 'mejora' : cambio < 0 ? 'retroceso' : 'estable' };
+          return {
+            ...alumno, tendencia: cambio == null ? 'insuficiente' :
+              cambio > 0 ? 'mejora' : cambio < 0 ? 'retroceso' : 'estable'
+          };
         }),
       })),
       porIndicador: porIndicador.map(({ alumnosObservados, ...fila }) => fila),
@@ -1020,6 +1040,82 @@ app.get('/api/imparticiones/:id/seguimiento', async (req, res) => {
     });
   }
 });
+
+
+
+app.get(
+    '/api/estudiantes/:id/propuestas-refuerzo',
+    async (req, res) => {
+        try {
+            const estudianteId = Number(req.params.id);
+            const imparticionId = Number(req.query.imparticionId);
+
+            if (
+                ![estudianteId, imparticionId].every(
+                    id => Number.isSafeInteger(id) && id > 0
+                )
+            ) {
+                return res.status(400).json({
+                    error: 'Identificadores no válidos'
+                });
+            }
+
+            const imparticion =
+                await prisma.imparticionModulo.findUnique({
+                    where: { id: imparticionId }
+                });
+
+            if (!imparticion) {
+                return res.status(404).json({
+                    error: 'Impartición no encontrada'
+                });
+            }
+
+            const matricula = await prisma.matricula.findFirst({
+                where: {
+                    estudianteId,
+                    grupoId: imparticion.grupoId,
+                    fechaBaja: null
+                }
+            });
+
+            if (!matricula) {
+                return res.status(400).json({
+                    error: 'El estudiante no pertenece al grupo'
+                });
+            }
+
+            const valoraciones =
+                await prisma.valoracion.findMany({
+                    where: {
+                        estudianteId,
+                        imparticionId
+                    },
+                    include: {
+                        indicador: true
+                    },
+                    orderBy: [
+                        { fecha: 'desc' },
+                        { id: 'desc' }
+                    ]
+                });
+
+            return res.json(
+                generarPropuestas(valoraciones)
+            );
+
+        } catch (error) {
+            console.error(
+                'Error al generar propuestas de refuerzo:',
+                error
+            );
+
+            return res.status(500).json({
+                error: 'No se pudieron generar las propuestas'
+            });
+        }
+    }
+);
 
 
 app.post('/api/planes-refuerzo', async (req, res) => {
@@ -1148,7 +1244,7 @@ app.patch('/api/planes-refuerzo/:id', async (req, res) => {
   const id = Number(req.params.id);
   const { estado, estudianteId, imparticionId } = req.body ?? {};
   if (![id, estudianteId, imparticionId].every((n) => Number.isSafeInteger(n) && n > 0) ||
-      !['pendiente', 'en_progreso', 'revisado'].includes(estado)) {
+    !['pendiente', 'en_progreso', 'revisado'].includes(estado)) {
     return res.status(400).json({ error: 'Plan o estado no válido' });
   }
   try {
@@ -1949,7 +2045,7 @@ app.patch('/api/grupos/:grupoId/estudiantes/:estudianteId/nombre', async (req, r
   const estudianteId = Number(req.params.estudianteId);
   const nombre = typeof req.body?.nombre === 'string' ? req.body.nombre.trim() : '';
   if (![grupoId, estudianteId].every((id) => Number.isSafeInteger(id) && id > 0) ||
-      !nombre || nombre.length > 150) {
+    !nombre || nombre.length > 150) {
     return res.status(400).json({ error: 'Escribe un nombre de hasta 150 caracteres' });
   }
   try {
@@ -1970,15 +2066,17 @@ app.post('/api/grupos/:grupoId/estudiantes/matriculas', async (req, res) => {
   const { accion, estudianteIds } = req.body ?? {};
   const idValido = (id) => Number.isSafeInteger(id) && id > 0;
   if (!idValido(grupoId) || !['baja', 'reactivar', 'retirar'].includes(accion) ||
-      !Array.isArray(estudianteIds) || !estudianteIds.length || estudianteIds.length > 500 ||
-      !estudianteIds.every(idValido)) {
+    !Array.isArray(estudianteIds) || !estudianteIds.length || estudianteIds.length > 500 ||
+    !estudianteIds.every(idValido)) {
     return res.status(400).json({ error: 'Selecciona una acción y al menos un alumno' });
   }
   const ids = [...new Set(estudianteIds)];
   try {
     const resultado = await prisma.$transaction(async (tx) => {
-      const where = { grupoId, estudianteId: { in: ids },
-        ...(accion === 'baja' ? { fechaBaja: null } : accion === 'reactivar' ? { fechaBaja: { not: null } } : {}) };
+      const where = {
+        grupoId, estudianteId: { in: ids },
+        ...(accion === 'baja' ? { fechaBaja: null } : accion === 'reactivar' ? { fechaBaja: { not: null } } : {})
+      };
       if (await tx.matricula.count({ where }) !== ids.length) {
         return { error: 'La matrícula ha cambiado. Actualiza el grupo y vuelve a seleccionar.' };
       }
@@ -2006,8 +2104,8 @@ app.post('/api/grupos/:grupoId/estudiantes/trasladar', async (req, res) => {
   const { destino, estudianteIds } = req.body ?? {};
   const idValido = (id) => Number.isSafeInteger(id) && id > 0;
   if (!idValido(origen) || !idValido(destino) || origen === destino ||
-      !Array.isArray(estudianteIds) || !estudianteIds.length ||
-      estudianteIds.length > 500 || !estudianteIds.every(idValido)) {
+    !Array.isArray(estudianteIds) || !estudianteIds.length ||
+    estudianteIds.length > 500 || !estudianteIds.every(idValido)) {
     return res.status(400).json({ error: 'Selecciona alumnado y un grupo de destino distinto' });
   }
   const ids = [...new Set(estudianteIds)];

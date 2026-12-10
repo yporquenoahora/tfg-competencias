@@ -110,3 +110,40 @@ test('Generación independiente por indicador', () => {
         [1, 3]
     );
 });
+
+
+test('Sin evidencia no genera propuesta', () => {
+    assert.equal(
+        generarPropuesta([]),
+        null
+    );
+});
+
+test('Propuesta sin descripción del indicador', () => {
+    const registros = historial([2]);
+
+    registros[0].indicador = {};
+
+    const propuesta = generarPropuesta(registros);
+
+    assert.equal(
+        propuesta.indicador,
+        'el indicador observado'
+    );
+
+    assert.equal(
+        propuesta.objetivo,
+        'Mejorar el desempeño en: el indicador observado'
+    );
+});
+
+test('Propuesta sin objeto indicador', () => {
+    const registros = historial([2]);
+
+    delete registros[0].indicador;
+
+    assert.equal(
+        generarPropuesta(registros).indicador,
+        'el indicador observado'
+    );
+});
