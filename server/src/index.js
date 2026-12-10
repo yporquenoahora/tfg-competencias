@@ -7,6 +7,20 @@ import 'dotenv/config';
 import { prisma } from './db.js';
 import { catalogoCurricular } from './catalogoCurricular.js';
 
+import {
+    REGLAS_SEGUIMIENTO,
+    ESTADOS_SEGUIMIENTO,
+    esDificultad
+} from './analisis/configuracion.js';
+
+import {
+    clasificarDificultad
+} from './analisis/deteccion.js';
+
+import {
+    generarPropuestas
+} from './analisis/intervencion.js';
+
 const app = express();
 
 const PORT = process.env.PORT || 3000;
@@ -757,7 +771,7 @@ app.get('/api/curso/seguimiento', async (req, res) => {
       const ventanas = new Map();
       for (const v of i.valoraciones) {
         if (!matriculados.has(v.estudianteId)) continue;
-        const indice = Math.floor((v.fecha - inicio) / (14 * 86400000));
+        const indice = Math.floor((v.fecha - inicio) / (REGLAS_SEGUIMIENTO.DIAS_VENTANA * REGLAS_SEGUIMIENTO.MS_DIA));
         const ventana = ventanas.get(indice) ?? { pares: new Map(), observados: new Set(), dificultad: new Set(), actividades: new Set() };
         ventanas.set(indice, ventana);
         if (v.evidencia?.actividad.titulo) ventana.actividades.add(v.evidencia.actividad.titulo);

@@ -32,7 +32,7 @@ export function resumirIndicadores(valoraciones) {
     indicadores.set(fila.id, fila);
     fila.observados++;
     fila.alumnosObservados.push(valoracion.estudianteId);
-    if (valoracion.nivel <= 2) {
+    if (esDificultad(valoracion.nivel)) {
       fila.dificultad.push({ id: valoracion.estudianteId, nombre: valoracion.estudiante.nombre });
     }
   }
@@ -45,7 +45,8 @@ export function compararQuincenas(actual, anterior) {
     for (const [clave, nivel] of actual) {
       if (!anterior.has(clave)) continue;
       const estudiante = clave.split('/')[0];
-      const balance = (nivel > 2 ? 1 : 0) - (anterior.get(clave) > 2 ? 1 : 0);
+      const balance =  Number(!esDificultad(nivel)) -
+        Number(!esDificultad(anterior.get(clave)));
       alumnado.set(estudiante, (alumnado.get(estudiante) ?? 0) + balance);
     }
   }
