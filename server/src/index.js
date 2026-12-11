@@ -22,7 +22,8 @@ import {
 } from './analisis/intervencion.js';
 
 import {
-  indicadorSeleccionadoEnImparticion
+  indicadorSeleccionadoEnImparticion,
+  nivelesRubricaValidos
 } from './analisis/validaciones.js';
 
 const app = express();
@@ -369,18 +370,34 @@ app.get('/api/grupos/:grupoId/estudiantes', async (req, res) => {
   }
 });
 
+
 async function descriptorValoracion(db, indicadorId, nivel) {
-  const asociacion = await db.rubricaIndicador.findFirst({
+  const asociacion = await db.rubricaIndicador.findUnique({
     where: { indicadorId },
-    include: { rubrica: { include: { niveles: true } } },
-    orderBy: { id: 'asc' },
+    include: {
+      rubrica: {
+        include: { niveles: true }
+      }
+    }
   });
-  const rubrica = asociacion?.rubrica;
+
+  if (!asociacion) {
+    return {
+      rubricaId: null,
+      descriptorAplicado: null
+    };
+  }
+
+  const descriptor = asociacion.rubrica.niveles.find(
+    item => item.valor === nivel
+  );
+
   return {
-    rubricaId: rubrica?.id ?? null,
-    descriptorAplicado: rubrica?.niveles.find((item) => item.valor === nivel)?.descripcion ?? null,
+    rubricaId: asociacion.rubricaId,
+    descriptorAplicado: descriptor?.descripcion ?? null
   };
 }
+
 
 app.post('/api/valoraciones/bloque', async (req, res) => {
   const { estudianteIds, imparticionId, indicadorId, nivel, observacion = '' } = req.body ?? {};
@@ -605,7 +622,15 @@ app.patch('/api/valoraciones/:id', async (req, res) => {
     const descriptorAplicado = existente.nivel === nivel ? existente.descriptorAplicado :
       existente.rubrica?.niveles.find((item) => item.valor === nivel)?.descripcion ?? null;
     await prisma.valoracion.update({
-      where, data: { nivel, observacion: observacion.trim() || null, descriptorAplicado },
+      where,
+      data: {
+        nivel,
+        observacion: observacion.trim() || null,
+        descriptorAplicado,
+        motivo: esDificultad(nivel)
+          ? existente.motivo
+          : null
+      }
     });
     res.json({ id, nivel });
   } catch (error) {
@@ -1355,48 +1380,90 @@ app.get('/api/rubricas', async (req, res) => {
 });
 
 
+
 app.post('/api/rubricas', async (req, res) => {
   try {
-    const { nombre, descripcion, niveles, indicadorIds = [] } = req.body;
+    const {
+      nombre,
+      descripcion,
+      niveles,
+      indicadorIds = []
+    } = req.body ?? {};
 
     if (
       typeof nombre !== 'string' ||
       !nombre.trim() ||
-      !Array.isArray(niveles) ||
-      niveles.length === 0 ||
+      (descripcion != null &&
+        typeof descripcion !== 'string') ||
       !Array.isArray(indicadorIds)
     ) {
       return res.status(400).json({
-        error: 'Nombre, niveles e indicadorIds deben tener un formato válido'
+        error: 'Nombre, descripción o indicadores no válidos'
+      });
+    }
+
+    if (!nivelesRubricaValidos(niveles)) {
+      return res.status(400).json({
+        error: 'La rúbrica debe contener exactamente los niveles 1, 2, 3 y 4, cada uno con su descriptor'
       });
     }
 
     if (
-      niveles.some(n =>
-        !Number.isInteger(n.valor) ||
-        n.valor < 1 ||
-        typeof n.descripcion !== 'string' ||
-        !n.descripcion.trim()
+      indicadorIds.some(
+        id => !Number.isSafeInteger(id) || id < 1
       ) ||
-      new Set(niveles.map(n => n.valor)).size !== niveles.length ||
-      indicadorIds.some(id => !Number.isInteger(id) || id < 1) ||
       new Set(indicadorIds).size !== indicadorIds.length
     ) {
       return res.status(400).json({
-        error: 'Niveles o identificadores duplicados o inválidos'
+        error: 'Identificadores duplicados o inválidos'
       });
+    }
+
+    if (indicadorIds.length > 0) {
+      const indicadoresExistentes =
+        await prisma.indicador.count({
+          where: {
+            id: { in: indicadorIds }
+          }
+        });
+
+      if (indicadoresExistentes !== indicadorIds.length) {
+        return res.status(400).json({
+          error: 'Uno o varios indicadores no existen'
+        });
+      }
+
+      const asociacionesExistentes =
+        await prisma.rubricaIndicador.findMany({
+          where: {
+            indicadorId: { in: indicadorIds }
+          },
+          select: {
+            indicadorId: true,
+            rubricaId: true
+          }
+        });
+
+      if (asociacionesExistentes.length > 0) {
+        return res.status(409).json({
+          error: 'Uno o varios indicadores ya tienen una rúbrica asignada',
+          conflictos: asociacionesExistentes
+        });
+      }
     }
 
     const rubrica = await prisma.rubrica.create({
       data: {
         nombre: nombre.trim(),
         descripcion: descripcion?.trim() || null,
+
         niveles: {
           create: niveles.map(n => ({
             valor: n.valor,
             descripcion: n.descripcion.trim()
           }))
         },
+
         indicadores: {
           create: indicadorIds.map(indicadorId => ({
             indicador: {
@@ -1405,21 +1472,43 @@ app.post('/api/rubricas', async (req, res) => {
           }))
         }
       },
+
       include: {
-        niveles: { orderBy: { valor: 'asc' } },
-        indicadores: { include: { indicador: true } }
+        niveles: {
+          orderBy: { valor: 'asc' }
+        },
+        indicadores: {
+          include: { indicador: true }
+        }
       }
     });
 
     res.status(201).json(rubrica);
+
+
   } catch (error) {
+    if (error.code === 'P2002') {
+      return res.status(409).json({
+        error: 'Conflicto de unicidad al crear la rúbrica'
+      });
+    }
+
+    if (error.code === 'P2025') {
+      return res.status(400).json({
+        error: 'Alguno de los registros relacionados no existe'
+      });
+    }
+
     console.error('Error al crear rúbrica:', error);
 
     res.status(500).json({
       error: 'No se pudo crear la rúbrica'
     });
   }
+
 });
+
+
 
 app.post('/api/rubricas/:id/indicadores', async (req, res) => {
   try {
@@ -1427,43 +1516,92 @@ app.post('/api/rubricas/:id/indicadores', async (req, res) => {
     const { indicadorId } = req.body ?? {};
 
     if (
-      !Number.isInteger(rubricaId) ||
+      !Number.isSafeInteger(rubricaId) ||
       rubricaId < 1 ||
-      !Number.isInteger(indicadorId) ||
+      !Number.isSafeInteger(indicadorId) ||
       indicadorId < 1
     ) {
       return res.status(400).json({
-        error: 'Identificadores inválidos'
+        error: 'Identificadores no válidos'
       });
     }
 
     const [rubrica, indicador] = await Promise.all([
-      prisma.rubrica.findUnique({ where: { id: rubricaId } }),
-      prisma.indicador.findUnique({ where: { id: indicadorId } })
+      prisma.rubrica.findUnique({
+        where: { id: rubricaId }
+      }),
+      prisma.indicador.findUnique({
+        where: { id: indicadorId }
+      })
     ]);
 
     if (!rubrica || !indicador) {
       return res.status(404).json({
-        error: 'Rúbrica o indicador inexistente'
+        error: 'La rúbrica o el indicador no existen'
       });
     }
 
-    const asociacion = await prisma.rubricaIndicador.upsert({
-      where: {
-        rubricaId_indicadorId: { rubricaId, indicadorId }
-      },
-      update: {},
-      create: { rubricaId, indicadorId }
-    });
+    const existente =
+      await prisma.rubricaIndicador.findUnique({
+        where: { indicadorId }
+      });
 
-    res.status(200).json(asociacion);
+    if (existente) {
+      if (existente.rubricaId === rubricaId) {
+        return res.status(200).json(existente);
+      }
+
+      return res.status(409).json({
+        error: 'El indicador ya tiene otra rúbrica asignada',
+        indicadorId,
+        rubricaIdActual: existente.rubricaId
+      });
+    }
+
+    try {
+      const asociacion =
+        await prisma.rubricaIndicador.create({
+          data: {
+            rubricaId,
+            indicadorId
+          }
+        });
+
+      return res.status(200).json(asociacion);
+
+    } catch (error) {
+      if (error.code !== 'P2002') {
+        throw error;
+      }
+
+      // Otra petición pudo crear la asociación
+      // después de nuestra comprobación inicial.
+
+      const actual =
+        await prisma.rubricaIndicador.findUnique({
+          where: { indicadorId }
+        });
+
+      if (actual?.rubricaId === rubricaId) {
+        return res.status(200).json(actual);
+      }
+
+      return res.status(409).json({
+        error: 'Conflicto al asignar la rúbrica',
+        indicadorId,
+        rubricaIdActual: actual?.rubricaId ?? null
+      });
+    }
+
   } catch (error) {
-    console.error('Error al asociar indicador:', error);
-    res.status(500).json({
-      error: 'No se pudo asociar el indicador'
+    console.error('Error al asociar rúbrica:', error);
+
+    return res.status(500).json({
+      error: 'No se pudo asociar la rúbrica'
     });
   }
 });
+
 
 
 app.post('/api/actividades', async (req, res) => {

@@ -45,6 +45,7 @@ model Dimension {
   indicadores Indicador[]
 
   @@unique([competenciaId, nombre])
+  @@unique([id, competenciaId])
 }
 
 model Indicador {
@@ -52,17 +53,18 @@ model Indicador {
   descripcion String
   creadaEn    DateTime @default(now())
 
-  // Relacion antigua, conservada durante la migracion
+  // Relacion directa conservada por compatibilidad.
   competenciaId Int
   competencia   Competencia @relation(fields: [competenciaId], references: [id], onDelete: Cascade)
 
-  // Nueva relacion, opcional durante la transicion
-  dimensionId           Int?
-  dimension             Dimension?              @relation(fields: [dimensionId], references: [id], onDelete: Restrict)
+  // Dimension obligatoria y coherente con la competencia.
+  dimensionId Int
+  dimension   Dimension @relation(fields: [dimensionId, competenciaId], references: [id, competenciaId], onDelete: Restrict, onUpdate: Restrict)
+
   selecciones           IndicadorSeleccionado[]
   valoraciones          Valoracion[]
   planesRefuerzo        PlanRefuerzo[]
-  rubricas              RubricaIndicador[]
+  rubricas              RubricaIndicador?
   criteriosCurriculares IndicadorCriterio[]
 }
 
@@ -115,10 +117,10 @@ model Estudiante {
 }
 
 model Matricula {
-  id           Int      @id @default(autoincrement())
+  id           Int       @id @default(autoincrement())
   estudianteId Int
   grupoId      Int
-  fechaAlta    DateTime @default(now())
+  fechaAlta    DateTime  @default(now())
   fechaBaja    DateTime?
 
   estudiante Estudiante @relation(fields: [estudianteId], references: [id], onDelete: Restrict)
@@ -142,7 +144,7 @@ model ImparticionModulo {
 
   modulo          ModuloProfesional?         @relation(fields: [moduloId], references: [id], onDelete: Restrict)
   configuraciones ConfiguracionSeguimiento[]
-  hitosRevision HitoRevision[]
+  hitosRevision   HitoRevision[]
 }
 
 model HitoRevision {
@@ -234,10 +236,9 @@ model NivelDesempeno {
 model RubricaIndicador {
   id          Int @id @default(autoincrement())
   rubricaId   Int
-  indicadorId Int
+  indicadorId Int @unique
 
-  rubrica Rubrica @relation(fields: [rubricaId], references: [id], onDelete: Cascade)
-
+  rubrica   Rubrica   @relation(fields: [rubricaId], references: [id], onDelete: Cascade)
   indicador Indicador @relation(fields: [indicadorId], references: [id], onDelete: Restrict)
 
   @@unique([rubricaId, indicadorId])
