@@ -21,6 +21,10 @@ import {
   generarPropuestas
 } from './analisis/intervencion.js';
 
+import {
+  indicadorSeleccionadoEnImparticion
+} from './analisis/validaciones.js';
+
 const app = express();
 
 const PORT = process.env.PORT || 3000;
@@ -391,10 +395,14 @@ app.post('/api/valoraciones/bloque', async (req, res) => {
     const resultado = await prisma.$transaction(async (tx) => {
       const imparticion = await tx.imparticionModulo.findUnique({ where: { id: imparticionId } });
       if (!imparticion) return null;
-      const seleccion = await tx.indicadorSeleccionado.findFirst({
-        where: { indicadorId, configuracion: { imparticionId } },
-      });
-      if (!seleccion) return null;
+      const seleccionado =
+        await indicadorSeleccionadoEnImparticion(
+          tx,
+          indicadorId,
+          imparticionId
+        );
+
+      if (!seleccionado) return null;
       const matriculas = await tx.matricula.count({
         where: { grupoId: imparticion.grupoId, estudianteId: { in: ids }, fechaBaja: null },
       });
@@ -484,6 +492,18 @@ app.post('/api/valoraciones', async (req, res) => {
     if (!matricula) {
       return res.status(400).json({
         error: 'El estudiante no pertenece al grupo de la impartición'
+      });
+    }
+    const seleccionado =
+      await indicadorSeleccionadoEnImparticion(
+        prisma,
+        indicadorId,
+        imparticionId
+      );
+
+    if (!seleccionado) {
+      return res.status(400).json({
+        error: 'El indicador no está seleccionado en la impartición'
       });
     }
 
@@ -1044,77 +1064,77 @@ app.get('/api/imparticiones/:id/seguimiento', async (req, res) => {
 
 
 app.get(
-    '/api/estudiantes/:id/propuestas-refuerzo',
-    async (req, res) => {
-        try {
-            const estudianteId = Number(req.params.id);
-            const imparticionId = Number(req.query.imparticionId);
+  '/api/estudiantes/:id/propuestas-refuerzo',
+  async (req, res) => {
+    try {
+      const estudianteId = Number(req.params.id);
+      const imparticionId = Number(req.query.imparticionId);
 
-            if (
-                ![estudianteId, imparticionId].every(
-                    id => Number.isSafeInteger(id) && id > 0
-                )
-            ) {
-                return res.status(400).json({
-                    error: 'Identificadores no válidos'
-                });
-            }
+      if (
+        ![estudianteId, imparticionId].every(
+          id => Number.isSafeInteger(id) && id > 0
+        )
+      ) {
+        return res.status(400).json({
+          error: 'Identificadores no válidos'
+        });
+      }
 
-            const imparticion =
-                await prisma.imparticionModulo.findUnique({
-                    where: { id: imparticionId }
-                });
+      const imparticion =
+        await prisma.imparticionModulo.findUnique({
+          where: { id: imparticionId }
+        });
 
-            if (!imparticion) {
-                return res.status(404).json({
-                    error: 'Impartición no encontrada'
-                });
-            }
+      if (!imparticion) {
+        return res.status(404).json({
+          error: 'Impartición no encontrada'
+        });
+      }
 
-            const matricula = await prisma.matricula.findFirst({
-                where: {
-                    estudianteId,
-                    grupoId: imparticion.grupoId,
-                    fechaBaja: null
-                }
-            });
-
-            if (!matricula) {
-                return res.status(400).json({
-                    error: 'El estudiante no pertenece al grupo'
-                });
-            }
-
-            const valoraciones =
-                await prisma.valoracion.findMany({
-                    where: {
-                        estudianteId,
-                        imparticionId
-                    },
-                    include: {
-                        indicador: true
-                    },
-                    orderBy: [
-                        { fecha: 'desc' },
-                        { id: 'desc' }
-                    ]
-                });
-
-            return res.json(
-                generarPropuestas(valoraciones)
-            );
-
-        } catch (error) {
-            console.error(
-                'Error al generar propuestas de refuerzo:',
-                error
-            );
-
-            return res.status(500).json({
-                error: 'No se pudieron generar las propuestas'
-            });
+      const matricula = await prisma.matricula.findFirst({
+        where: {
+          estudianteId,
+          grupoId: imparticion.grupoId,
+          fechaBaja: null
         }
+      });
+
+      if (!matricula) {
+        return res.status(400).json({
+          error: 'El estudiante no pertenece al grupo'
+        });
+      }
+
+      const valoraciones =
+        await prisma.valoracion.findMany({
+          where: {
+            estudianteId,
+            imparticionId
+          },
+          include: {
+            indicador: true
+          },
+          orderBy: [
+            { fecha: 'desc' },
+            { id: 'desc' }
+          ]
+        });
+
+      return res.json(
+        generarPropuestas(valoraciones)
+      );
+
+    } catch (error) {
+      console.error(
+        'Error al generar propuestas de refuerzo:',
+        error
+      );
+
+      return res.status(500).json({
+        error: 'No se pudieron generar las propuestas'
+      });
     }
+  }
 );
 
 
