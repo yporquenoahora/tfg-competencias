@@ -11,13 +11,19 @@
     $: hastaInforme = informeHasta;
 
     const fechaInforme = new Intl.DateTimeFormat('sv-SE', {
-        timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit',
+        timeZone: 'UTC',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
     });
     function enPeriodo(fecha) {
         const instante = new Date(fecha);
         if (!fecha || !Number.isFinite(+instante)) return false;
         const dia = fechaInforme.format(instante);
-        return (!desdeInforme || dia >= desdeInforme) && (!hastaInforme || dia <= hastaInforme);
+        return (
+            (!desdeInforme || dia >= desdeInforme) &&
+            (!hastaInforme || dia <= hastaInforme)
+        );
     }
 
     export let grupo = null;
@@ -44,10 +50,17 @@
     export let errorValoracion = '';
     export let gruposDisponibles = [];
     export let abrirHistorial = () => {};
-    $: otrasImparticiones = [...new Map(historial.filter((v) =>
-        v.imparticion && Number(v.imparticionId) !== Number(imparticionElegida))
-        .map((v) => [v.imparticionId, v.imparticion])).values()]
-        .filter((i) => gruposDisponibles.some((g) => g.id === i.grupoId));
+    $: otrasImparticiones = [
+        ...new Map(
+            historial
+                .filter(
+                    (v) =>
+                        v.imparticion &&
+                        Number(v.imparticionId) !== Number(imparticionElegida),
+                )
+                .map((v) => [v.imparticionId, v.imparticion]),
+        ).values(),
+    ].filter((i) => gruposDisponibles.some((g) => g.id === i.grupoId));
 
     export let seleccionarEstudiante;
     export let actualizarSeguimiento = () => {};
@@ -63,8 +76,11 @@
     let motivoDificultad = '';
     let motivosDificultad = [];
     async function cargarMotivos() {
-        try { motivosDificultad = await api('/motivos-seguimiento'); }
-        catch { motivosDificultad = []; }
+        try {
+            motivosDificultad = await api('/motivos-seguimiento');
+        } catch {
+            motivosDificultad = [];
+        }
     }
     void cargarMotivos();
 
@@ -89,23 +105,50 @@
     async function registrar() {
         errorEjercicio = '';
         const nueva = modoEjercicio === 'nueva';
-        if ((modoEjercicio === 'existente' && !evidenciaIdSeleccionada) ||
-            (nueva && ((!actividadElegida && !tituloEjercicio.trim()) || !descripcionEjercicio.trim()))) {
-            errorEjercicio = 'Selecciona una evidencia o completa el ejercicio y su evaluación.';
+        if (
+            (modoEjercicio === 'existente' && !evidenciaIdSeleccionada) ||
+            (nueva &&
+                ((!actividadElegida && !tituloEjercicio.trim()) ||
+                    !descripcionEjercicio.trim()))
+        ) {
+            errorEjercicio =
+                'Selecciona una evidencia o completa el ejercicio y su evaluación.';
             return;
         }
-        if (nueva && enlaceEjercicio.trim() && !/^https?:$/i.test(URL.parse(enlaceEjercicio.trim())?.protocol ?? '')) {
+        if (
+            nueva &&
+            enlaceEjercicio.trim() &&
+            !/^https?:$/i.test(
+                URL.parse(enlaceEjercicio.trim())?.protocol ?? '',
+            )
+        ) {
             errorEjercicio = 'El enlace debe empezar por http:// o https://.';
             return;
         }
-        const ejercicio = nueva ? {
-            actividadId: actividadElegida ? Number(actividadElegida) : null,
-            unidad: !actividadElegida && unidadEjercicio ? Number(unidadEjercicio) : null,
-            titulo: tituloEjercicio, descripcion: descripcionEjercicio, referencia: enlaceEjercicio,
-        } : null;
+        const ejercicio = nueva
+            ? {
+                  actividadId: actividadElegida
+                      ? Number(actividadElegida)
+                      : null,
+                  unidad:
+                      !actividadElegida && unidadEjercicio
+                          ? Number(unidadEjercicio)
+                          : null,
+                  titulo: tituloEjercicio,
+                  descripcion: descripcionEjercicio,
+                  referencia: enlaceEjercicio,
+              }
+            : null;
         if (modoEjercicio !== 'existente') evidenciaIdSeleccionada = '';
         const contexto = [estudianteElegido, imparticionElegida];
-        if (await guardarValoracion(ejercicio, Number(nivelValoracion) <= 2 ? motivoDificultad || null : null) && contexto[0] === estudianteElegido && contexto[1] === imparticionElegida) {
+        if (
+            (await guardarValoracion(
+                ejercicio,
+                Number(nivelValoracion) <= 2 ? motivoDificultad || null : null,
+            )) &&
+            contexto[0] === estudianteElegido &&
+            contexto[1] === imparticionElegida
+        ) {
             limpiarEjercicio();
             await cargarActividades(imparticionElegida);
         }
@@ -191,17 +234,34 @@
     async function guardarCorreccion(evento) {
         evento.preventDefault();
         if (!correccion || corrigiendo) return;
-        const { id, estudianteId, imparticionId, nivel, observacion } = correccion;
+        const { id, estudianteId, imparticionId, nivel, observacion } =
+            correccion;
         corrigiendo = true;
         errorCorreccion = '';
         try {
             await api(`/valoraciones/${id}`, {
-                method: 'PATCH', body: JSON.stringify({ estudianteId, imparticionId, nivel: Number(nivel), observacion }),
+                method: 'PATCH',
+                body: JSON.stringify({
+                    estudianteId,
+                    imparticionId,
+                    nivel: Number(nivel),
+                    observacion,
+                }),
             });
-            trazabilidades = Object.fromEntries(Object.entries(trazabilidades).filter(([clave]) => Number(clave) !== id));
+            trazabilidades = Object.fromEntries(
+                Object.entries(trazabilidades).filter(
+                    ([clave]) => Number(clave) !== id,
+                ),
+            );
             valoracionExpandida = null;
-            if (Number(estudianteElegido) === estudianteId && Number(imparticionElegida) === imparticionId) {
-                await Promise.all([seleccionarEstudiante(estudianteId), actualizarSeguimiento()]);
+            if (
+                Number(estudianteElegido) === estudianteId &&
+                Number(imparticionElegida) === imparticionId
+            ) {
+                await Promise.all([
+                    seleccionarEstudiante(estudianteId),
+                    actualizarSeguimiento(),
+                ]);
                 limpiarCorreccion();
             }
         } catch (fallo) {
@@ -246,7 +306,7 @@
     ];
 
     // Propuestas orientativas: dos últimas observaciones del mismo indicador y módulo.
-    
+
     // Propuestas generadas por el motor de análisis del backend.
     let propuestasRefuerzo = [];
     let cargandoPropuestas = false;
@@ -257,23 +317,21 @@
         estudianteElegido,
         imparticionElegida,
         historialModulo,
-        cargandoHistorial
+        cargandoHistorial,
     );
 
     async function cargarPropuestas(
         estudianteId,
         imparticionId,
         valoraciones,
-        historialPendiente
+        historialPendiente,
     ) {
         const version = ++versionPropuestas;
 
         propuestasRefuerzo = [];
         errorPropuestas = '';
 
-        cargandoPropuestas = Boolean(
-            estudianteId && imparticionId
-        );
+        cargandoPropuestas = Boolean(estudianteId && imparticionId);
 
         if (!cargandoPropuestas || historialPendiente) {
             return;
@@ -281,35 +339,30 @@
 
         try {
             const parametros = new URLSearchParams({
-                imparticionId: String(imparticionId)
+                imparticionId: String(imparticionId),
             });
 
             const datos = await api(
-                `/estudiantes/${encodeURIComponent(estudianteId)}/propuestas-refuerzo?${parametros}`
+                `/estudiantes/${encodeURIComponent(estudianteId)}/propuestas-refuerzo?${parametros}`,
             );
 
             if (!Array.isArray(datos)) {
-                throw new Error(
-                    'Formato de propuestas no válido'
-                );
+                throw new Error('Formato de propuestas no válido');
             }
 
             if (version === versionPropuestas) {
                 propuestasRefuerzo = datos;
             }
-
         } catch (error) {
             if (version === versionPropuestas) {
                 errorPropuestas = error.message;
             }
-
         } finally {
             if (version === versionPropuestas) {
                 cargandoPropuestas = false;
             }
         }
     }
-
 
     function abrirPanel(nombre) {
         panelLateral = nombre;
@@ -387,7 +440,8 @@
     async function exportarInforme() {
         errorInforme = '';
         if (desdeInforme && hastaInforme && desdeInforme > hastaInforme) {
-            errorInforme = 'La fecha de inicio debe preceder a la fecha de fin.';
+            errorInforme =
+                'La fecha de inicio debe preceder a la fecha de fin.';
             return;
         }
         const periodo = `${desdeInforme || 'Inicio del seguimiento'} — ${hastaInforme || 'Último registro'}`;
@@ -425,9 +479,9 @@
         exportandoInforme = true;
 
         try {
-            const valoraciones = historialModulo.filter((v) => enPeriodo(v.fecha)).sort(
-                (a, b) => new Date(b.fecha) - new Date(a.fecha),
-            );
+            const valoraciones = historialModulo
+                .filter((v) => enPeriodo(v.fecha))
+                .sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
 
             const detalles = await Promise.all(
                 valoraciones.map(async (v) => {
@@ -485,66 +539,117 @@
             // Resumen pedagógico por indicador, siempre dentro de la impartición seleccionada.
             const gruposIndicadores = new Map();
             for (const v of valoraciones) {
-                if (!gruposIndicadores.has(v.indicadorId)) gruposIndicadores.set(v.indicadorId, []);
+                if (!gruposIndicadores.has(v.indicadorId))
+                    gruposIndicadores.set(v.indicadorId, []);
                 gruposIndicadores.get(v.indicadorId).push(v);
             }
-            const resumentes = [...gruposIndicadores.entries()].map(([id, registros]) => {
-                const ordenados = [...registros].sort((a, b) =>
-                    new Date(a.fecha) - new Date(b.fecha) || a.id - b.id);
-                const inicial = ordenados[0];
-                const actual = ordenados[ordenados.length - 1];
-                const anterior = ordenados.length > 1 ? ordenados[ordenados.length - 2] : null;
-                const diferencia = Number(actual.nivel) - Number(inicial.nivel);
-                const tendencia = ordenados.length < 2 ? 'Evidencia insuficiente'
-                    : diferencia > 0 ? 'Mejora observada'
-                    : diferencia < 0 ? 'Retroceso observado' : 'Sin cambio entre inicio y fin';
-                const estado = Number(actual.nivel) > 2 ? 'Sin alerta actual'
-                    : anterior && Number(anterior.nivel) <= 2 ? 'Revisión prioritaria'
-                    : 'Atención inicial';
-                return { id, nombre: actual.indicador?.descripcion ?? 'Indicador',
-                    inicial: inicial.nivel, actual: actual.nivel, diferencia,
-                    numero: ordenados.length, tendencia, estado };
-            });
+            const resumentes = [...gruposIndicadores.entries()].map(
+                ([id, registros]) => {
+                    const ordenados = [...registros].sort(
+                        (a, b) =>
+                            new Date(a.fecha) - new Date(b.fecha) ||
+                            a.id - b.id,
+                    );
+                    const inicial = ordenados[0];
+                    const actual = ordenados[ordenados.length - 1];
+                    const anterior =
+                        ordenados.length > 1
+                            ? ordenados[ordenados.length - 2]
+                            : null;
+                    const diferencia =
+                        Number(actual.nivel) - Number(inicial.nivel);
+                    const tendencia =
+                        ordenados.length < 2
+                            ? 'Evidencia insuficiente'
+                            : diferencia > 0
+                              ? 'Mejora observada'
+                              : diferencia < 0
+                                ? 'Retroceso observado'
+                                : 'Sin cambio entre inicio y fin';
+                    const estado =
+                        Number(actual.nivel) > 2
+                            ? 'Sin alerta actual'
+                            : anterior && Number(anterior.nivel) <= 2
+                              ? 'Revisión prioritaria'
+                              : 'Atención inicial';
+                    return {
+                        id,
+                        nombre: actual.indicador?.descripcion ?? 'Indicador',
+                        inicial: inicial.nivel,
+                        actual: actual.nivel,
+                        diferencia,
+                        numero: ordenados.length,
+                        tendencia,
+                        estado,
+                    };
+                },
+            );
 
             const moduloCurricularId = imparticion.moduloId;
             const asociaciones = new Map();
             if (moduloCurricularId != null) {
-                await Promise.all(resumentes.map(async (item) => {
-                    const respuesta = await fetch(
-                        `${API_BASE}/indicadores/${item.id}/criterios`
-                    );
-                    if (!respuesta.ok) throw new Error(`No se pudo consultar el currículo del indicador ${item.id}`);
-                    const indicador = await respuesta.json();
-                    const criterios = (indicador.criteriosCurriculares ?? [])
-                        .map(a => a.criterio)
-                        .filter(c => Number(c?.resultado?.moduloId) === Number(moduloCurricularId));
-                    asociaciones.set(item.id, criterios);
-                }));
+                await Promise.all(
+                    resumentes.map(async (item) => {
+                        const respuesta = await fetch(
+                            `${API_BASE}/indicadores/${item.id}/criterios`,
+                        );
+                        if (!respuesta.ok)
+                            throw new Error(
+                                `No se pudo consultar el currículo del indicador ${item.id}`,
+                            );
+                        const indicador = await respuesta.json();
+                        const criterios = (
+                            indicador.criteriosCurriculares ?? []
+                        )
+                            .map((a) => a.criterio)
+                            .filter(
+                                (c) =>
+                                    Number(c?.resultado?.moduloId) ===
+                                    Number(moduloCurricularId),
+                            );
+                        asociaciones.set(item.id, criterios);
+                    }),
+                );
             }
-            const filasResumen = resumentes.map(item => {
-                const criterios = asociaciones.get(item.id) ?? [];
-                const textoCurricular = moduloCurricularId == null
-                    ? 'Impartición sin currículo asociado'
-                    : criterios.length ? criterios.map(c =>
-                        `${escaparHTML(c.resultado.codigo)}: ${escaparHTML(c.resultado.texto)} — ${escaparHTML(c.codigo)}: ${escaparHTML(c.texto)}`
-                    ).join('<hr>') : 'Sin CE vinculados en este módulo';
-                return `<tr><td>${escaparHTML(item.nombre)}</td>
+            const filasResumen = resumentes
+                .map((item) => {
+                    const criterios = asociaciones.get(item.id) ?? [];
+                    const textoCurricular =
+                        moduloCurricularId == null
+                            ? 'Impartición sin currículo asociado'
+                            : criterios.length
+                              ? criterios
+                                    .map(
+                                        (c) =>
+                                            `${escaparHTML(c.resultado.codigo)}: ${escaparHTML(c.resultado.texto)} — ${escaparHTML(c.codigo)}: ${escaparHTML(c.texto)}`,
+                                    )
+                                    .join('<hr>')
+                              : 'Sin CE vinculados en este módulo';
+                    return `<tr><td>${escaparHTML(item.nombre)}</td>
                     <td>${item.numero}</td><td>${item.inicial}/4</td><td>${item.actual}/4</td>
                     <td>${item.diferencia > 0 ? '+' : ''}${item.diferencia}</td>
                     <td>${escaparHTML(item.tendencia)}</td><td>${escaparHTML(item.estado)}</td>
                     <td>${textoCurricular}</td></tr>`;
-            }).join('');
-            const planesModulo = planes.filter(p =>
-                Number(p.imparticionId) === Number(imparticionElegida) &&
-                ((!desdeInforme && !hastaInforme) || enPeriodo(p.fechaInicio) || enPeriodo(p.fechaRevision)),
+                })
+                .join('');
+            const planesModulo = planes.filter(
+                (p) =>
+                    Number(p.imparticionId) === Number(imparticionElegida) &&
+                    ((!desdeInforme && !hastaInforme) ||
+                        enPeriodo(p.fechaInicio) ||
+                        enPeriodo(p.fechaRevision)),
             );
-            const filasPlanes = planesModulo.map(p => `<tr>
+            const filasPlanes = planesModulo
+                .map(
+                    (p) => `<tr>
                 <td>${escaparHTML(p.indicador?.descripcion ?? 'Indicador')}</td>
                 <td>${escaparHTML(p.objetivo)}</td>
                 <td>${escaparHTML(p.descripcion)}</td>
                 <td>${escaparHTML(p.estado)}</td>
                 <td>${p.fechaRevision ? escaparHTML(new Date(p.fechaRevision).toLocaleDateString('es-ES')) : 'Sin establecer'}</td>
-            </tr>`).join('');
+            </tr>`,
+                )
+                .join('');
 
             const documento = `<!DOCTYPE html>
 <html lang="es">
@@ -604,11 +709,14 @@
     </div>
 
     <h2>Resumen pedagógico por indicador</h2>
-    ${resumentes.length ? `<table><thead><tr>
+    ${
+        resumentes.length
+            ? `<table><thead><tr>
         <th>Indicador</th><th>N.º</th><th>Inicial</th><th>Actual</th><th>Variación</th>
         <th>Tendencia</th><th>Seguimiento</th><th>RA / CE vinculados</th>
     </tr></thead><tbody>${filasResumen}</tbody></table>`
-    : '<p>No hay observaciones para interpretar en este módulo.</p>'}
+            : '<p>No hay observaciones para interpretar en este módulo.</p>'
+    }
     <p class="nota">La tendencia compara la primera y la última observación del indicador.
     El estado de atención utiliza las dos últimas. Una asociación curricular no equivale
     a una calificación del RA o CE.</p>
@@ -635,10 +743,13 @@
 
     <h2>Planes de refuerzo registrados en este módulo</h2>
     <p>Total: ${planesModulo.length}</p>
-    ${planesModulo.length ? `<table><thead><tr><th>Indicador</th><th>Objetivo</th>
+    ${
+        planesModulo.length
+            ? `<table><thead><tr><th>Indicador</th><th>Objetivo</th>
         <th>Estrategia</th><th>Estado</th><th>Revisión</th></tr></thead>
         <tbody>${filasPlanes}</tbody></table>`
-        : '<p>No hay planes de refuerzo registrados para esta impartición.</p>'}
+            : '<p>No hay planes de refuerzo registrados para esta impartición.</p>'
+    }
     <p class="nota">Las propuestas pendientes de aceptación no se incluyen como planes.</p>
 
     <h2>Consideraciones</h2>
@@ -677,8 +788,18 @@
             </div>
             <div class="acciones-informe">
                 <div class="revision-periodo">
-                    <label>Informe desde <input type="date" bind:value={desdeInforme} /></label>
-                    <label>Informe hasta <input type="date" bind:value={hastaInforme} /></label>
+                    <label>
+                        Informe desde <input
+                            type="date"
+                            bind:value={desdeInforme}
+                        />
+                    </label>
+                    <label>
+                        Informe hasta <input
+                            type="date"
+                            bind:value={hastaInforme}
+                        />
+                    </label>
                 </div>
                 <button
                     type="button"
@@ -710,16 +831,16 @@
                     onchange={cambiarEstudiante}
                 >
                     {#each estudiantes as estudiante (estudiante.id)}
-                        <option value={String(estudiante.id)}
-                            >{estudiante.codigo} — {estudiante.nombre}</option
-                        >
+                        <option value={String(estudiante.id)}>
+                            {estudiante.codigo} — {estudiante.nombre}
+                        </option>
                     {/each}
                 </select>
             </div>
             <div class="campo">
-                <label for="configuracion-evaluacion"
-                    >Configuración de seguimiento</label
-                >
+                <label for="configuracion-evaluacion">
+                    Indicadores que se van a observar
+                </label>
                 <select
                     id="configuracion-evaluacion"
                     bind:value={configuracionEvaluacion}
@@ -727,7 +848,9 @@
                     disabled={!imparticionElegida ||
                         configuraciones.length === 0}
                 >
-                    <option value="">Selecciona una configuración</option>
+                    <option value="">
+                        Selecciona un conjunto de indicadores
+                    </option>
                     {#each configuraciones as configuracion (configuracion.id)}
                         <option value={String(configuracion.id)}>
                             {configuracion.nombre} ({configuracion.indicadores
@@ -735,14 +858,36 @@
                         </option>
                     {/each}
                 </select>
-                {#if imparticionElegida && configuraciones.length === 0}
-                    <small>Elige qué indicadores quieres observar en este módulo.</small>
-                    <button type="button" class="secundario" onclick={abrirCatalogo}>
-                        Configurar indicadores
-                    </button>
+                <small style="display: block; margin-top: 6px;">
+                    Cada conjunto reúne los indicadores que has elegido para
+                    observar en este módulo. Puedes seleccionar otro conjunto en
+                    cualquier momento.
+                </small>
+                {#if imparticionElegida}
+                    {#if configuraciones.length === 0}
+                        <small>
+                            Todavía no has elegido los indicadores que quieres
+                            observar en este módulo.
+                        </small>
+
+                        <button
+                            type="button"
+                            class="secundario"
+                            onclick={abrirCatalogo}
+                        >
+                            Elegir indicadores
+                        </button>
+                    {:else}
+                        <button
+                            type="button"
+                            class="enlace-accion"
+                            onclick={abrirCatalogo}
+                        >
+                            Consultar o modificar indicadores
+                        </button>
+                    {/if}
                 {/if}
             </div>
-
         </div>
 
         <div class="columnas-seguimiento">
@@ -750,12 +895,45 @@
                 class="tarjeta-seguimiento"
                 aria-labelledby="titulo-valoracion"
             >
-                <h3 id="titulo-valoracion">Nueva valoración</h3>
+                <h3 id="titulo-valoracion">Registrar una valoración</h3>
                 {#if evaluables.length === 0}
-                    <p>
-                        Selecciona una configuración de seguimiento con
-                        indicadores para comenzar la valoración.
-                    </p>
+                    {#if !imparticionElegida}
+                        <p>
+                            Selecciona un módulo para comenzar el seguimiento
+                            del alumnado.
+                        </p>
+                    {:else if configuraciones.length === 0}
+                        <p>
+                            Todavía no has elegido qué indicadores quieres
+                            observar en este módulo.
+                        </p>
+
+                        <button
+                            type="button"
+                            class="secundario"
+                            onclick={abrirCatalogo}
+                        >
+                            Elegir indicadores
+                        </button>
+                    {:else if !configuracionEvaluacion}
+                        <p>
+                            Selecciona uno de los conjuntos de indicadores
+                            disponibles.
+                        </p>
+                    {:else}
+                        <p>
+                            El conjunto seleccionado no contiene indicadores
+                            disponibles para valorar.
+                        </p>
+
+                        <button
+                            type="button"
+                            class="secundario"
+                            onclick={abrirCatalogo}
+                        >
+                            Revisar indicadores
+                        </button>
+                    {/if}
                 {:else}
                     <div class="campo">
                         <label for="indicador-valoracion">Indicador</label>
@@ -766,9 +944,9 @@
                         >
                             <option value="">Selecciona un indicador</option>
                             {#each evaluables as indicador (indicador.id)}
-                                <option value={String(indicador.id)}
-                                    >{indicador.descripcion}</option
-                                >
+                                <option value={String(indicador.id)}>
+                                    {indicador.descripcion}
+                                </option>
                             {/each}
                         </select>
                     </div>
@@ -796,9 +974,9 @@
                         >
                             <option value="">Selecciona un nivel</option>
                             {#each nivelesDisponibles as nivel (nivel.valor)}
-                                <option value={String(nivel.valor)}
-                                    >{nivel.valor} — {nivel.descripcion}</option
-                                >
+                                <option value={String(nivel.valor)}>
+                                    {nivel.valor} — {nivel.descripcion}
+                                </option>
                             {/each}
                         </select>
                     </div>
@@ -811,106 +989,161 @@
                         </p>
                     {/if}
                     {#if nivelValoracion && Number(nivelValoracion) <= 2 && motivosDificultad.length}
-                      <div class="campo">
-                        <label for="motivo-dificultad">Motivo de dificultad (opcional)</label>
-                        <select id="motivo-dificultad" bind:value={motivoDificultad}>
-                            <option value="">Sin clasificar</option>
-                            {#each motivosDificultad as [clave, etiqueta] (clave)}<option value={clave}>{etiqueta}</option>{/each}
-                        </select>
-                      </div>
+                        <div class="campo">
+                            <label for="motivo-dificultad">
+                                Motivo de dificultad (opcional)
+                            </label>
+                            <select
+                                id="motivo-dificultad"
+                                bind:value={motivoDificultad}
+                            >
+                                <option value="">Sin clasificar</option>
+                                {#each motivosDificultad as [clave, etiqueta] (clave)}<option
+                                        value={clave}
+                                    >
+                                        {etiqueta}
+                                    </option>{/each}
+                            </select>
+                        </div>
                     {/if}
                     <details class="opciones-evidencia">
-                        <summary
-                            >Ejercicio y evidencia <span>(opcional)</span
-                            ></summary
-                        >
+                        <summary>
+                            Ejercicio y evidencia <span>(opcional)</span>
+                        </summary>
                         <div class="campos-opcionales">
-                            <label for="modo-ejercicio">Qué quieres vincular</label>
-                            <select id="modo-ejercicio" bind:value={modoEjercicio} disabled={guardandoValoracion}>
-                                <option value="ninguno">Sin ejercicio vinculado</option>
-                                <option value="nueva">Registrar evaluación de un ejercicio</option>
-                                <option value="existente">Elegir evidencia ya guardada</option>
+                            <label for="modo-ejercicio">
+                                Qué quieres vincular
+                            </label>
+                            <select
+                                id="modo-ejercicio"
+                                bind:value={modoEjercicio}
+                                disabled={guardandoValoracion}
+                            >
+                                <option value="ninguno">
+                                    Sin ejercicio vinculado
+                                </option>
+                                <option value="nueva">
+                                    Registrar evaluación de un ejercicio
+                                </option>
+                                <option value="existente">
+                                    Elegir evidencia ya guardada
+                                </option>
                             </select>
                             {#if modoEjercicio !== 'ninguno'}
-
-                            <div class="campo">
-                                <label for="actividad-valoracion"
-                                    >Actividad (opcional)</label
-                                >
-                                <select
-                                    id="actividad-valoracion"
-                                    bind:value={actividadElegida}
-                                    disabled={cargandoActividades ||
-                                        !imparticionElegida}
-                                >
-                                    <option value=""
-                                        >{modoEjercicio === 'nueva' ? 'Crear un ejercicio' : 'Selecciona un ejercicio'}</option
+                                <div class="campo">
+                                    <label for="actividad-valoracion">
+                                        Actividad (opcional)
+                                    </label>
+                                    <select
+                                        id="actividad-valoracion"
+                                        bind:value={actividadElegida}
+                                        disabled={cargandoActividades ||
+                                            !imparticionElegida}
                                     >
-                                    {#each actividades as actividad (actividad.id)}
-                                        <option value={String(actividad.id)}
-                                            >{actividad.titulo}</option
-                                        >
-                                    {/each}
-                                </select>
-                                {#if cargandoActividades}<small
-                                        >Cargando actividades...</small
-                                    >{/if}
-                                {#if errorActividades}
-                                    <p class="error" role="alert">
-                                        Error al cargar actividades: {errorActividades}
-                                    </p>
-                                {/if}
-                            </div>
-                            {#if modoEjercicio === 'nueva'}
-                                {#if !actividadElegida}
-                                    <label for="titulo-ejercicio">Título del ejercicio</label>
-                                    <input id="titulo-ejercicio" bind:value={tituloEjercicio} maxlength="150" />
-                                    <label for="ut-ejercicio">Unidad de trabajo (opcional)</label>
-                                    <input id="ut-ejercicio" type="number" min="1" max="99" bind:value={unidadEjercicio} />
-                                {/if}
-                                <label for="descripcion-ejercicio">Evaluación o evidencia del ejercicio</label>
-                                <textarea id="descripcion-ejercicio" bind:value={descripcionEjercicio} rows="2" maxlength="2000"></textarea>
-                                <label for="enlace-ejercicio">Enlace a entrega o corrección (opcional)</label>
-                                <input id="enlace-ejercicio" type="url" bind:value={enlaceEjercicio} maxlength="2000" placeholder="https://…" />
-                            {:else}
-                            <div class="campo">
-                                <label for="evidencia-valoracion"
-                                    >Evidencia (opcional)</label
-                                >
-                                <select
-                                    id="evidencia-valoracion"
-                                    bind:value={evidenciaIdSeleccionada}
-                                    disabled={!actividadElegida ||
-                                        cargandoEvidencias ||
-                                        !estudianteElegido}
-                                >
-                                    <option value=""
-                                        >Sin evidencia asociada</option
-                                    >
-                                    {#each evidencias as evidencia (evidencia.id)}
-                                        <option value={String(evidencia.id)}>
-                                            {evidencia.descripcion}
+                                        <option value="">
+                                            {modoEjercicio === 'nueva'
+                                                ? 'Crear un ejercicio'
+                                                : 'Selecciona un ejercicio'}
                                         </option>
-                                    {/each}
-                                </select>
-                                {#if cargandoEvidencias}<small
-                                        >Cargando evidencias...</small
-                                    >{/if}
-                                {#if errorEvidencias}
-                                    <p class="error" role="alert">
-                                        Error al cargar evidencias: {errorEvidencias}
-                                    </p>
+                                        {#each actividades as actividad (actividad.id)}
+                                            <option
+                                                value={String(actividad.id)}
+                                            >
+                                                {actividad.titulo}
+                                            </option>
+                                        {/each}
+                                    </select>
+                                    {#if cargandoActividades}<small>
+                                            Cargando actividades...
+                                        </small>{/if}
+                                    {#if errorActividades}
+                                        <p class="error" role="alert">
+                                            Error al cargar actividades: {errorActividades}
+                                        </p>
+                                    {/if}
+                                </div>
+                                {#if modoEjercicio === 'nueva'}
+                                    {#if !actividadElegida}
+                                        <label for="titulo-ejercicio">
+                                            Título del ejercicio
+                                        </label>
+                                        <input
+                                            id="titulo-ejercicio"
+                                            bind:value={tituloEjercicio}
+                                            maxlength="150"
+                                        />
+                                        <label for="ut-ejercicio">
+                                            Unidad de trabajo (opcional)
+                                        </label>
+                                        <input
+                                            id="ut-ejercicio"
+                                            type="number"
+                                            min="1"
+                                            max="99"
+                                            bind:value={unidadEjercicio}
+                                        />
+                                    {/if}
+                                    <label for="descripcion-ejercicio">
+                                        Evaluación o evidencia del ejercicio
+                                    </label>
+                                    <textarea
+                                        id="descripcion-ejercicio"
+                                        bind:value={descripcionEjercicio}
+                                        rows="2"
+                                        maxlength="2000"></textarea>
+                                    <label for="enlace-ejercicio">
+                                        Enlace a entrega o corrección (opcional)
+                                    </label>
+                                    <input
+                                        id="enlace-ejercicio"
+                                        type="url"
+                                        bind:value={enlaceEjercicio}
+                                        maxlength="2000"
+                                        placeholder="https://…"
+                                    />
+                                {:else}
+                                    <div class="campo">
+                                        <label for="evidencia-valoracion">
+                                            Evidencia (opcional)
+                                        </label>
+                                        <select
+                                            id="evidencia-valoracion"
+                                            bind:value={evidenciaIdSeleccionada}
+                                            disabled={!actividadElegida ||
+                                                cargandoEvidencias ||
+                                                !estudianteElegido}
+                                        >
+                                            <option value="">
+                                                Sin evidencia asociada
+                                            </option>
+                                            {#each evidencias as evidencia (evidencia.id)}
+                                                <option
+                                                    value={String(evidencia.id)}
+                                                >
+                                                    {evidencia.descripcion}
+                                                </option>
+                                            {/each}
+                                        </select>
+                                        {#if cargandoEvidencias}<small>
+                                                Cargando evidencias...
+                                            </small>{/if}
+                                        {#if errorEvidencias}
+                                            <p class="error" role="alert">
+                                                Error al cargar evidencias: {errorEvidencias}
+                                            </p>
+                                        {/if}
+                                    </div>
                                 {/if}
-                            </div>
                             {/if}
-                            {/if}
-                            {#if errorEjercicio}<p class="error" role="alert">{errorEjercicio}</p>{/if}
+                            {#if errorEjercicio}<p class="error" role="alert">
+                                    {errorEjercicio}
+                                </p>{/if}
                         </div>
                     </details>
                     <div class="campo">
-                        <label for="observacion-valoracion"
-                            >Observación docente</label
-                        >
+                        <label for="observacion-valoracion">
+                            Observación docente
+                        </label>
                         <textarea
                             id="observacion-valoracion"
                             rows="2"
@@ -953,12 +1186,27 @@
                         <p class="error" role="alert">{errorHistorial}</p>
                     {:else}
                         {#if !historialModulo.length && otrasImparticiones.length}
-                            <p>Este alumno tiene valoraciones en otras imparticiones:</p>
+                            <p>
+                                Este alumno tiene valoraciones en otras
+                                imparticiones:
+                            </p>
                             <ul>
                                 {#each otrasImparticiones as fila (fila.id)}
-                                    <li><button class="secundario" type="button" onclick={() => abrirHistorial(fila, Number(estudianteElegido))}>
-                                        {gruposDisponibles.find((g) => g.id === fila.grupoId)?.nombre} · {fila.nombreModulo}
-                                    </button></li>
+                                    <li>
+                                        <button
+                                            class="secundario"
+                                            type="button"
+                                            onclick={() =>
+                                                abrirHistorial(
+                                                    fila,
+                                                    Number(estudianteElegido),
+                                                )}
+                                        >
+                                            {gruposDisponibles.find(
+                                                (g) => g.id === fila.grupoId,
+                                            )?.nombre} · {fila.nombreModulo}
+                                        </button>
+                                    </li>
                                 {/each}
                             </ul>
                         {/if}
@@ -984,23 +1232,44 @@
                     <button
                         class="enlace-accion"
                         type="button"
-                        onclick={() => abrirPanel('historial')}>Ver todo</button
+                        onclick={() => abrirPanel('historial')}
                     >
+                        Ver todo
+                    </button>
                 </div>
                 {#if cargandoHistorial}
                     <p>Cargando historial...</p>
                 {:else if errorHistorial}
                     <p class="error" role="alert">{errorHistorial}</p>
                 {:else if historialReciente.length === 0}
-                    <p>Sin valoraciones en este módulo.</p>
+                    {#if !estudianteElegido}
+                        <p>
+                            Selecciona un estudiante para consultar su
+                            historial.
+                        </p>
+                    {:else if !imparticionElegida}
+                        <p>
+                            Selecciona un módulo para consultar las
+                            valoraciones.
+                        </p>
+                    {:else}
+                        <p>
+                            Este estudiante todavía no tiene valoraciones
+                            registradas en este módulo.
+                        </p>
+                        <p>
+                            Cuando registres sus primeras valoraciones, podrás
+                            consultar aquí su progreso.
+                        </p>
+                    {/if}
                 {:else}
                     <ul class="lista-resumen">
                         {#each historialReciente as valoracion (valoracion.id)}
                             <li>
-                                <span
-                                    >{valoracion.indicador?.descripcion ??
-                                        'Indicador'}</span
-                                ><strong>{valoracion.nivel}/4</strong>
+                                <span>
+                                    {valoracion.indicador?.descripcion ??
+                                        'Indicador'}
+                                </span><strong>{valoracion.nivel}/4</strong>
                             </li>
                         {/each}
                     </ul>
@@ -1016,8 +1285,10 @@
                     <button
                         class="enlace-accion"
                         type="button"
-                        onclick={() => abrirPanel('planes')}>Gestionar</button
+                        onclick={() => abrirPanel('planes')}
                     >
+                        Gestionar
+                    </button>
                 </div>
                 {#if cargandoPlanes}
                     <p>Cargando planes...</p>
@@ -1065,8 +1336,10 @@
                 <button
                     bind:this={botonCerrarPanel}
                     type="button"
-                    onclick={cerrarPanel}>Cerrar</button
+                    onclick={cerrarPanel}
                 >
+                    Cerrar
+                </button>
             </header>
             <div class="panel-deslizante-contenido">
                 {#if panelLateral === 'historial'}
@@ -1084,20 +1357,19 @@
                             {#each [...historialModulo].sort((a, b) => new Date(b.fecha) - new Date(a.fecha)) as valoracion (valoracion.id)}
                                 <article class="registro">
                                     <div class="cabecera">
-                                        <strong
-                                            >{valoracion.indicador
-                                                ?.descripcion ??
-                                                'Indicador'}</strong
-                                        >
-                                        <span class="contador"
-                                            >Nivel {valoracion.nivel}/4</span
-                                        >
+                                        <strong>
+                                            {valoracion.indicador
+                                                ?.descripcion ?? 'Indicador'}
+                                        </strong>
+                                        <span class="contador">
+                                            Nivel {valoracion.nivel}/4
+                                        </span>
                                     </div>
-                                    <small
-                                        >{new Date(
+                                    <small>
+                                        {new Date(
                                             valoracion.fecha,
-                                        ).toLocaleString('es-ES')}</small
-                                    >
+                                        ).toLocaleString('es-ES')}
+                                    </small>
                                     {#if valoracion.observacion}<p>
                                             {valoracion.observacion}
                                         </p>{/if}
@@ -1115,18 +1387,70 @@
                                     </button>
 
                                     {#if correccion?.id === valoracion.id}
-                                        <form class="revision-periodo" onsubmit={guardarCorreccion}>
-                                            <label>Nivel corregido <select bind:value={correccion.nivel}>
-                                                {#each [1, 2, 3, 4] as nivel (nivel)}<option value={String(nivel)}>{nivel}/4</option>{/each}
-                                            </select></label>
-                                            <label>Observación <textarea bind:value={correccion.observacion} rows="2" maxlength="2000"></textarea></label>
-                                            <button disabled={corrigiendo}>Guardar corrección</button>
-                                            <button class="secundario" type="button" disabled={corrigiendo} onclick={() => limpiarCorreccion()}>Cancelar</button>
+                                        <form
+                                            class="revision-periodo"
+                                            onsubmit={guardarCorreccion}
+                                        >
+                                            <label>
+                                                Nivel corregido <select
+                                                    bind:value={
+                                                        correccion.nivel
+                                                    }
+                                                >
+                                                    {#each [1, 2, 3, 4] as nivel (nivel)}<option
+                                                            value={String(
+                                                                nivel,
+                                                            )}
+                                                        >
+                                                            {nivel}/4
+                                                        </option>{/each}
+                                                </select>
+                                            </label>
+                                            <label>
+                                                Observación <textarea
+                                                    bind:value={
+                                                        correccion.observacion
+                                                    }
+                                                    rows="2"
+                                                    maxlength="2000"></textarea>
+                                            </label>
+                                            <button disabled={corrigiendo}>
+                                                Guardar corrección
+                                            </button>
+                                            <button
+                                                class="secundario"
+                                                type="button"
+                                                disabled={corrigiendo}
+                                                onclick={() =>
+                                                    limpiarCorreccion()}
+                                            >
+                                                Cancelar
+                                            </button>
                                         </form>
-                                        {#if errorCorreccion}<p class="error" role="alert">{errorCorreccion}</p>{/if}
+                                        {#if errorCorreccion}<p
+                                                class="error"
+                                                role="alert"
+                                            >
+                                                {errorCorreccion}
+                                            </p>{/if}
                                     {:else}
-                                        <button class="secundario" type="button" disabled={corrigiendo}
-                                            onclick={() => { correccion = { ...valoracion, nivel: String(valoracion.nivel), observacion: valoracion.observacion ?? '' }; errorCorreccion = ''; }}>
+                                        <button
+                                            class="secundario"
+                                            type="button"
+                                            disabled={corrigiendo}
+                                            onclick={() => {
+                                                correccion = {
+                                                    ...valoracion,
+                                                    nivel: String(
+                                                        valoracion.nivel,
+                                                    ),
+                                                    observacion:
+                                                        valoracion.observacion ??
+                                                        '',
+                                                };
+                                                errorCorreccion = '';
+                                            }}
+                                        >
                                             Corregir valoración
                                         </button>
                                     {/if}
@@ -1147,38 +1471,50 @@
                                                         valoracion.id
                                                     ]}
                                                 <p>
-                                                    <strong
-                                                        >Descriptor aplicado:</strong
-                                                    >
+                                                    <strong>
+                                                        Descriptor aplicado:
+                                                    </strong>
                                                     {detalle.descriptorAplicado ??
                                                         'No registrado'}
                                                 </p>
                                                 {#if detalle.evidencia}
                                                     <p>
-                                                        <strong
-                                                            >Actividad:</strong
-                                                        >
+                                                        <strong>
+                                                            Actividad:
+                                                        </strong>
                                                         {detalle.evidencia
                                                             .actividad
                                                             ?.titulo ??
                                                             'No disponible'}
                                                     </p>
                                                     <p>
-                                                        <strong
-                                                            >Evidencia:</strong
-                                                        >
+                                                        <strong>
+                                                            Evidencia:
+                                                        </strong>
                                                         {detalle.evidencia
                                                             .descripcion}
                                                     </p>
                                                     {#if detalle.evidencia.referencia}
                                                         <p>
-                                                            <strong
-                                                                >Referencia:</strong
-                                                            >
+                                                            <strong>
+                                                                Referencia:
+                                                            </strong>
                                                             {#if /^https?:$/i.test(URL.parse(detalle.evidencia.referencia)?.protocol ?? '')}
-                                                                <a href={detalle.evidencia.referencia} target="_blank" rel="noopener noreferrer">Abrir entrega o corrección</a>
+                                                                <a
+                                                                    href={detalle
+                                                                        .evidencia
+                                                                        .referencia}
+                                                                    target="_blank"
+                                                                    rel="noopener noreferrer"
+                                                                >
+                                                                    Abrir
+                                                                    entrega o
+                                                                    corrección
+                                                                </a>
                                                             {:else}
-                                                                {detalle.evidencia.referencia}
+                                                                {detalle
+                                                                    .evidencia
+                                                                    .referencia}
                                                             {/if}
                                                         </p>
                                                     {/if}
@@ -1196,7 +1532,6 @@
                         </div>
                     {/if}
                 {:else}
-
                     {#if cargandoPropuestas}
                         <p role="status">
                             Consultando propuestas de refuerzo...
@@ -1209,12 +1544,13 @@
 
                         <button
                             type="button"
-                            onclick={() => cargarPropuestas(
-                                estudianteElegido,
-                                imparticionElegida,
-                                historialModulo,
-                                cargandoHistorial
-                            )}
+                            onclick={() =>
+                                cargarPropuestas(
+                                    estudianteElegido,
+                                    imparticionElegida,
+                                    historialModulo,
+                                    cargandoHistorial,
+                                )}
                         >
                             Reintentar consulta
                         </button>

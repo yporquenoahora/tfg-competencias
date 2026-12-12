@@ -28,7 +28,10 @@
   let hasta = '';
   let panelGrupo = 'resumen';
   const panelesGrupo = [
-    ['resumen', 'Monitorización'], ['perfiles', 'Perfiles y evaluación'], ['aula', 'Aula y matrículas'], ['datos', 'Datos de grupo y módulo'],
+    ['resumen', 'Monitorización'],
+    ['perfiles', 'Perfiles y evaluación'],
+    ['aula', 'Aula y matrículas'],
+    ['datos', 'Datos de grupo y módulo'],
   ];
   let cursoAtascos = '';
   $: if (!cursoAtascos && grupo?.curso) cursoAtascos = grupo.curso;
@@ -38,13 +41,37 @@
   let evidenciaIdSeleccionada = '';
   let mensajeModulo = '';
   const vistas = [
-    { id: 'atascos', nombre: 'Dificultades', detalle: 'Relaciona dificultades comunes con entregas y unidades de trabajo.' },
-    { id: 'curso', nombre: 'Curso · Evolución', detalle: 'Compara la cobertura y las dificultades de tus grupos por quincena.' },
-    { id: 'evaluacion', nombre: 'Alumno', detalle: 'Consulta su evolución, registra observaciones y prepara refuerzos.' },
-    { id: 'grupo', nombre: 'Grupo', detalle: 'Consulta las dificultades observadas en el grupo y abre el seguimiento de cada alumno.' },
-    { id: 'catalogo', nombre: 'Catálogo', detalle: 'Elige los indicadores que quieres observar en el módulo activo.' },
-    { id: 'modulos', nombre: 'Módulos', detalle: 'Incorpora un módulo y sus referentes curriculares al grupo actual.' },
-  ];
+  {
+    id: 'atascos',
+    nombre: 'Dificultades compartidas',
+    detalle: 'Identifica dificultades comunes del alumnado en actividades y unidades de trabajo.'
+  },
+  {
+    id: 'curso',
+    nombre: 'Evolución del curso',
+    detalle: 'Consulta cómo evolucionan las dificultades de tus grupos a lo largo del curso.'
+  },
+  {
+    id: 'evaluacion',
+    nombre: 'Seguimiento individual',
+    detalle: 'Observa el progreso de cada estudiante, registra valoraciones y prepara refuerzos.'
+  },
+  {
+    id: 'grupo',
+    nombre: 'Seguimiento grupal',
+    detalle: 'Identifica qué estudiantes necesitan apoyo y en qué indicadores.'
+  },
+  {
+    id: 'catalogo',
+    nombre: 'Competencias e indicadores',
+    detalle: 'Elige qué competencias transversales e indicadores quieres observar en tu módulo.'
+  },
+  {
+    id: 'modulos',
+    nombre: 'Módulos y currículo',
+    detalle: 'Gestiona los módulos y relaciona los indicadores con sus referentes curriculares.'
+  }
+];
   $: vista = vistas.find((opcion) => opcion.id === vistaActiva);
   let competencias = [],
     configuraciones = [],
@@ -85,12 +112,23 @@
       Number(c.imparticionId) === Number(imparticionElegida) &&
       Boolean(imparticionElegida),
   );
-  $: if (!configuracionEvaluacion && configuracionesDelModulo.length === 1) {
-    configuracionEvaluacion = String(configuracionesDelModulo[0].id);
+  $: if (!configuracionEvaluacion && configuracionesDelModulo.length > 0) {
+    const configuracionPreferida = [...configuracionesDelModulo]
+      .filter((c) => c.indicadores?.length > 0)
+      .sort((a, b) => b.indicadores.length - a.indicadores.length)[0];
+
+    if (configuracionPreferida) {
+      configuracionEvaluacion = String(configuracionPreferida.id);
+    }
   }
-  $: idsIndicadoresGrupo = new Set(configuracionesDelModulo
-    .flatMap((configuracion) => (configuracion.indicadores ?? []).map((item) => Number(item.indicadorId))));
-  $: indicadoresGrupo = competencias.flatMap(indicadoresDe).filter((item) => idsIndicadoresGrupo.has(Number(item.id)));
+  $: idsIndicadoresGrupo = new Set(
+    configuracionesDelModulo.flatMap((configuracion) =>
+      (configuracion.indicadores ?? []).map((item) => Number(item.indicadorId)),
+    ),
+  );
+  $: indicadoresGrupo = competencias
+    .flatMap(indicadoresDe)
+    .filter((item) => idsIndicadoresGrupo.has(Number(item.id)));
   $: configuracionActiva = configuracionesDelModulo.find(
     (c) => String(c.id) === String(configuracionEvaluacion),
   );
@@ -121,11 +159,20 @@
   async function cambiarEstadoPlan(plan, estado) {
     const estudianteId = Number(estudianteElegido);
     const imparticionId = Number(imparticionElegida);
-    if (plan.estudianteId !== estudianteId || plan.imparticionId !== imparticionId) {
+    if (
+      plan.estudianteId !== estudianteId ||
+      plan.imparticionId !== imparticionId
+    ) {
       throw new Error('El plan pertenece a otro contexto de seguimiento');
     }
-    await actualizarPlanRefuerzo(plan.id, { estado, estudianteId, imparticionId });
-    planes = planes.map((item) => item.id === plan.id ? { ...item, estado } : item);
+    await actualizarPlanRefuerzo(plan.id, {
+      estado,
+      estudianteId,
+      imparticionId,
+    });
+    planes = planes.map((item) =>
+      item.id === plan.id ? { ...item, estado } : item,
+    );
     void cargarSeguimiento();
   }
 
@@ -185,6 +232,73 @@
   let guardandoGrupo = false;
   let ciclosGrupos = [];
 
+  async function buscarContextoInicial(listaGrupos) {
+    let contextoConfigurado = null;
+
+    const configuracionesDisponibles = await api('/configuraciones');
+
+    const modulosConfigurados = new Set(
+      configuracionesDisponibles
+        .filter((c) => c.imparticionId && c.indicadores?.length)
+        .map((c) => String(c.imparticionId)),
+    );
+
+    for (const candidato of listaGrupos) {
+      const detalle = await obtenerGrupo(String(candidato.id));
+
+      for (const modulo of detalle.imparticiones ?? []) {
+        if (!modulosConfigurados.has(String(modulo.id))) {
+          continue;
+        }
+
+        const contexto = {
+          grupoId: String(candidato.id),
+          imparticionId: String(modulo.id),
+          detalle,
+        };
+
+        if (!contextoConfigurado) {
+          contextoConfigurado = contexto;
+        }
+
+        const seguimiento = await api(
+          `/imparticiones/${modulo.id}/seguimiento`,
+        );
+
+        if (seguimiento.resumen?.totalValoraciones > 0) {
+          const sinObservaciones = new Set(
+            (seguimiento.sinObservaciones ?? []).map((e) => String(e.id)),
+          );
+
+          const estudiantesConDatos = (detalle.estudiantes ?? []).filter(
+            (e) => !sinObservaciones.has(String(e.id)),
+          );
+
+          const candidatos = [
+            ...(seguimiento.dificultades ?? []),
+            ...(seguimiento.atencionesIniciales ?? []),
+          ];
+
+          const prioritario = candidatos.find((c) =>
+            estudiantesConDatos.some(
+              (e) => String(e.id) === String(c.estudianteId),
+            ),
+          );
+
+          return {
+            ...contexto,
+            estudianteId:
+              prioritario?.estudianteId ??
+              estudiantesConDatos[0]?.id ??
+              detalle.estudiantes?.[0]?.id,
+          };
+        }
+      }
+    }
+
+    return contextoConfigurado;
+  }
+
   async function cargarGrupo(id = grupoElegido) {
     cargandoGrupo = true;
     errorGrupo = '';
@@ -192,17 +306,48 @@
     ultimoLote = [];
     estudiantes = [];
     imparticiones = [];
+
     seleccionarModulo('');
     void seleccionarEstudiante('');
+
     try {
       grupos = await api('/grupos');
-      grupoElegido = id || String(grupos[0]?.id ?? '');
+
+      if (!grupos.length) {
+        grupoElegido = '';
+        return;
+      }
+
+      let contextoInicial = null;
+
+      // Buscar un contexto con datos únicamente
+      // cuando no existe una selección explícita.
+      if (!id) {
+        try {
+          contextoInicial = await buscarContextoInicial(grupos);
+        } catch (error) {
+          console.warn('No se pudo determinar el contexto inicial:', error);
+        }
+      }
+
+      grupoElegido =
+        id || contextoInicial?.grupoId || String(grupos[0]?.id ?? '');
+
       if (!grupoElegido) return;
-      grupo = await obtenerGrupo(grupoElegido);
+
+      grupo = contextoInicial?.detalle ?? (await obtenerGrupo(grupoElegido));
+
       estudiantes = grupo.estudiantes ?? [];
       imparticiones = grupo.imparticiones ?? [];
-      seleccionarModulo(String(imparticiones[0]?.id ?? ''));
-      void seleccionarEstudiante(estudiantes[0]?.id ?? '');
+
+      const moduloInicial =
+        contextoInicial?.imparticionId || String(imparticiones[0]?.id ?? '');
+
+      seleccionarModulo(moduloInicial);
+
+      void seleccionarEstudiante(
+        contextoInicial?.estudianteId ?? estudiantes[0]?.id ?? '',
+      );
     } catch (error) {
       errorGrupo = error.message;
     } finally {
@@ -216,7 +361,13 @@
     errorAltaGrupo = '';
     try {
       const fichas = await api('/catalogo-curricular');
-      ciclosGrupos = [...new Set(fichas.flatMap((ficha) => ficha.ofertas.map((oferta) => oferta.ciclo)))]
+      ciclosGrupos = [
+        ...new Set(
+          fichas.flatMap((ficha) =>
+            ficha.ofertas.map((oferta) => oferta.ciclo),
+          ),
+        ),
+      ]
         .filter((ciclo) => !ciclo.startsWith('Optativas de Madrid'))
         .sort((a, b) => a.localeCompare(b, 'es'));
     } catch (error) {
@@ -232,7 +383,11 @@
     try {
       const nuevo = await api('/grupos', {
         method: 'POST',
-        body: JSON.stringify({ nombre: nombreGrupo, curso: cursoGrupo, ciclo: cicloGrupo }),
+        body: JSON.stringify({
+          nombre: nombreGrupo,
+          curso: cursoGrupo,
+          ciclo: cicloGrupo,
+        }),
       });
       creandoGrupo = false;
       nombreGrupo = '';
@@ -333,11 +488,19 @@
     panelGrupo = 'resumen';
     desde = inicio;
     hasta = fin;
-    if (String(fila.grupoId) !== grupoElegido) await cargarGrupo(String(fila.grupoId));
-    if (String(grupo?.id) !== String(fila.grupoId) || !imparticiones.some((i) => i.id === fila.id)) return;
+    if (String(fila.grupoId) !== grupoElegido)
+      await cargarGrupo(String(fila.grupoId));
+    if (
+      String(grupo?.id) !== String(fila.grupoId) ||
+      !imparticiones.some((i) => i.id === fila.id)
+    )
+      return;
     if (String(fila.id) === imparticionElegida) void cargarSeguimiento();
     else seleccionarModulo(String(fila.id));
-    if (estudianteId && estudiantes.some((alumno) => alumno.id === estudianteId)) {
+    if (
+      estudianteId &&
+      estudiantes.some((alumno) => alumno.id === estudianteId)
+    ) {
       void seleccionarEstudiante(estudianteId);
       vistaActiva = 'evaluacion';
     } else {
@@ -478,52 +641,78 @@
           class:activo={vistaActiva === opcion.id}
           onclick={() => (vistaActiva = opcion.id)}
           aria-current={vistaActiva === opcion.id ? 'page' : undefined}
-        >{opcion.nombre}</button>
+        >
+          {opcion.nombre}
+        </button>
       {/each}
     </nav>
 
     <div class="contenido-panel">
       {#if vistaActiva !== 'curso' && vistaActiva !== 'atascos'}
-      <header class="contexto-app">
-        <div class="contexto-titulo">
-          <h1>{vista.nombre}</h1>
-          <p>{vista.detalle}</p>
-        </div>
-        {#if vistaActiva !== 'curso' && vistaActiva !== 'atascos'}
-        <div class="contexto-controles">
-          <div class="contexto-grupo">
-            <label for="grupo-activo">Grupo actual</label>
-            <select id="grupo-activo" value={grupoElegido} disabled={cargandoGrupo || guardandoValoracion || !grupos.length}
-              onchange={(evento) => cargarGrupo(evento.currentTarget.value)}>
-              {#if !grupos.length}<option value="">Sin grupos disponibles</option>{/if}
-              {#each grupos as item (item.id)}
-                <option value={String(item.id)}>{item.nombre} · {item.curso}</option>
-              {/each}
-            </select>
+        <header class="contexto-app">
+          <div class="contexto-titulo">
+            <h1>{vista.nombre}</h1>
+            <p>{vista.detalle}</p>
           </div>
-          <div class="contexto-modulo">
-            <label for="modulo-activo">Módulo activo</label>
-            <select
-              id="modulo-activo"
-              value={imparticionElegida}
-              disabled={!imparticiones.length}
-              onchange={(evento) => seleccionarModulo(evento.currentTarget.value)}
-            >
-              {#if !imparticiones.length}
-                <option value="">{cargandoGrupo ? 'Cargando módulos…' : 'Sin módulos disponibles'}</option>
+          {#if vistaActiva !== 'curso' && vistaActiva !== 'atascos'}
+            <div class="contexto-controles">
+              <div class="contexto-grupo">
+                <label for="grupo-activo">Grupo actual</label>
+                <select
+                  id="grupo-activo"
+                  value={grupoElegido}
+                  disabled={cargandoGrupo ||
+                    guardandoValoracion ||
+                    !grupos.length}
+                  onchange={(evento) => cargarGrupo(evento.currentTarget.value)}
+                >
+                  {#if !grupos.length}<option value="">
+                      Sin grupos disponibles
+                    </option>{/if}
+                  {#each grupos as item (item.id)}
+                    <option value={String(item.id)}>
+                      {item.nombre} · {item.curso}
+                    </option>
+                  {/each}
+                </select>
+              </div>
+              <div class="contexto-modulo">
+                <label for="modulo-activo">Módulo activo</label>
+                <select
+                  id="modulo-activo"
+                  value={imparticionElegida}
+                  disabled={!imparticiones.length}
+                  onchange={(evento) =>
+                    seleccionarModulo(evento.currentTarget.value)}
+                >
+                  {#if !imparticiones.length}
+                    <option value="">
+                      {cargandoGrupo
+                        ? 'Cargando módulos…'
+                        : 'Sin módulos disponibles'}
+                    </option>
+                  {/if}
+                  {#each imparticiones as imparticion (imparticion.id)}
+                    <option value={String(imparticion.id)}>
+                      {imparticion.nombreModulo}
+                    </option>
+                  {/each}
+                </select>
+              </div>
+              <button class="secundario" onclick={abrirAltaGrupo}>
+                Nuevo grupo
+              </button>
+              {#if vistaActiva !== 'modulos'}
+                <button
+                  class="secundario"
+                  onclick={() => (vistaActiva = 'modulos')}
+                >
+                  Añadir módulo
+                </button>
               {/if}
-              {#each imparticiones as imparticion (imparticion.id)}
-                <option value={String(imparticion.id)}>{imparticion.nombreModulo}</option>
-              {/each}
-            </select>
-          </div>
-          <button class="secundario" onclick={abrirAltaGrupo}>Nuevo grupo</button>
-          {#if vistaActiva !== 'modulos'}
-            <button class="secundario" onclick={() => (vistaActiva = 'modulos')}>Añadir módulo</button>
+            </div>
           {/if}
-        </div>
-        {/if}
-      </header>
+        </header>
       {/if}
 
       {#if creandoGrupo}
@@ -531,26 +720,53 @@
           <h2>Nuevo grupo</h2>
           <form class="formulario" onsubmit={crearGrupo}>
             <label for="nuevo-grupo-nombre">Nombre del grupo</label>
-            <input id="nuevo-grupo-nombre" bind:value={nombreGrupo} placeholder="2.º DAM A" required />
+            <input
+              id="nuevo-grupo-nombre"
+              bind:value={nombreGrupo}
+              placeholder="2.º DAM A"
+              required
+            />
             <label for="nuevo-grupo-ciclo">Ciclo</label>
             <select id="nuevo-grupo-ciclo" bind:value={cicloGrupo} required>
               <option value="">Selecciona el ciclo</option>
-              {#each ciclosGrupos as ciclo (ciclo)}<option value={ciclo}>{ciclo}</option>{/each}
+              {#each ciclosGrupos as ciclo (ciclo)}<option value={ciclo}>
+                  {ciclo}
+                </option>{/each}
             </select>
             <label for="nuevo-grupo-curso">Curso académico</label>
-            <input id="nuevo-grupo-curso" bind:value={cursoGrupo} placeholder="2026/2027" required />
-            {#if errorAltaGrupo}<p class="error" role="alert">{errorAltaGrupo}</p>{/if}
+            <input
+              id="nuevo-grupo-curso"
+              bind:value={cursoGrupo}
+              placeholder="2026/2027"
+              required
+            />
+            {#if errorAltaGrupo}<p class="error" role="alert">
+                {errorAltaGrupo}
+              </p>{/if}
             <div class="acciones">
-              <button disabled={guardandoGrupo || !ciclosGrupos.length}>Crear grupo</button>
-              <button class="secundario" type="button" disabled={guardandoGrupo} onclick={() => (creandoGrupo = false)}>Cancelar</button>
+              <button disabled={guardandoGrupo || !ciclosGrupos.length}>
+                Crear grupo
+              </button>
+              <button
+                class="secundario"
+                type="button"
+                disabled={guardandoGrupo}
+                onclick={() => (creandoGrupo = false)}
+              >
+                Cancelar
+              </button>
             </div>
           </form>
         </section>
       {/if}
 
       {#if errorGrupo && vistaActiva !== 'evaluacion'}
-        <p class="error" role="alert">No se pudo cargar el grupo. {errorGrupo}</p>
-        <button class="secundario" onclick={() => cargarGrupo()}>Reintentar</button>
+        <p class="error" role="alert">
+          No se pudo cargar el grupo. {errorGrupo}
+        </p>
+        <button class="secundario" onclick={() => cargarGrupo()}>
+          Reintentar
+        </button>
       {/if}
 
       {#if vistaActiva === 'catalogo' && mensajeModulo}
@@ -563,7 +779,9 @@
             <ImportarModulo {grupo} {imparticiones} guardar={importarModulo} />
           {/key}
         {:else if !cargandoGrupo}
-          <p>Selecciona o crea un grupo con ciclo para consultar sus módulos.</p>
+          <p>
+            Selecciona o crea un grupo con ciclo para consultar sus módulos.
+          </p>
         {/if}
       {/if}
 
@@ -616,7 +834,8 @@
               {errorValoracion}
               {seleccionarEstudiante}
               gruposDisponibles={grupos}
-              abrirHistorial={(fila, alumnoId) => abrirRevision(fila, desde, hasta, alumnoId)}
+              abrirHistorial={(fila, alumnoId) =>
+                abrirRevision(fila, desde, hasta, alumnoId)}
               actualizarSeguimiento={cargarSeguimiento}
               {recuperarConfiguracion}
               {guardarValoracion}
@@ -631,81 +850,140 @@
       {/if}
 
       {#if vistaActiva === 'atascos'}
-        <label class="revision-periodo">Curso académico
-          <select value={cursoAtascos} onchange={(e) => (cursoAtascos = e.currentTarget.value)}>
-            {#each [...new Set(grupos.map((g) => g.curso))] as curso (curso)}<option value={curso}>{curso}</option>{/each}
+        <label class="revision-periodo">
+          Curso académico
+          <select
+            value={cursoAtascos}
+            onchange={(e) => (cursoAtascos = e.currentTarget.value)}
+          >
+            {#each [...new Set(grupos.map((g) => g.curso))] as curso (curso)}<option
+                value={curso}
+              >
+                {curso}
+              </option>{/each}
           </select>
         </label>
         {#if cursoAtascos}<AtascosCurso curso={cursoAtascos} />{/if}
       {/if}
 
       {#if vistaActiva === 'curso'}
-        <TimelineCurso cursos={[...new Set(grupos.map((g) => g.curso))]} abrir={abrirRevision} />
+        <TimelineCurso
+          cursos={[...new Set(grupos.map((g) => g.curso))]}
+          abrir={abrirRevision}
+        />
       {/if}
 
       {#if vistaActiva === 'grupo'}
         <nav class="paneles-grupo" aria-label="Vistas del grupo">
           {#each panelesGrupo as [clave, etiqueta] (clave)}
-            <button type="button" class="secundario" aria-pressed={panelGrupo === clave}
-              onclick={() => (panelGrupo = clave)}>{etiqueta}</button>
+            <button
+              type="button"
+              class="secundario"
+              aria-pressed={panelGrupo === clave}
+              onclick={() => (panelGrupo = clave)}
+            >
+              {etiqueta}
+            </button>
           {/each}
         </nav>
-        <form class="panel revision-periodo filtros-monitorizacion" hidden={panelGrupo === 'datos' || panelGrupo === 'aula'} onsubmit={(evento) => { evento.preventDefault(); cargarSeguimiento(); }}>
+        <form
+          class="panel revision-periodo filtros-monitorizacion"
+          hidden={panelGrupo === 'datos' || panelGrupo === 'aula'}
+          onsubmit={(evento) => {
+            evento.preventDefault();
+            cargarSeguimiento();
+          }}
+        >
           <label>Desde <input type="date" bind:value={desde} /></label>
           <label>Hasta <input type="date" bind:value={hasta} /></label>
           <button>Revisar periodo</button>
-          <button class="secundario" type="button" onclick={() => { desde = ''; hasta = ''; cargarSeguimiento(); }}>Todo el curso</button>
+          <button
+            class="secundario"
+            type="button"
+            onclick={() => {
+              desde = '';
+              hasta = '';
+              cargarSeguimiento();
+            }}
+          >
+            Todo el curso
+          </button>
         </form>
         {#if panelGrupo === 'datos' && grupo}
-          <EditarContexto {grupo} imparticion={imparticiones.find((i) => String(i.id) === imparticionElegida)}
+          <EditarContexto
+            {grupo}
+            imparticion={imparticiones.find(
+              (i) => String(i.id) === imparticionElegida,
+            )}
             actualizar={async () => {
               grupos = await api('/grupos');
               await actualizarEstudiantes();
-            }} />
+            }}
+          />
         {/if}
         <div hidden={panelGrupo !== 'resumen'}>
-        <DashboardGrupal
-          {seguimiento}
-          cargando={cargandoSeguimiento}
-          error={errorSeguimiento}
-          actualizar={cargarSeguimiento}
-          verEstudiante={(id, indicadorId) => {
-            seleccionarEstudiante(id, indicadorId);
-            vistaActiva = 'evaluacion';
-          }}
-        />
-
+          <DashboardGrupal
+            {seguimiento}
+            cargando={cargandoSeguimiento}
+            error={errorSeguimiento}
+            actualizar={cargarSeguimiento}
+            verEstudiante={(id, indicadorId) => {
+              seleccionarEstudiante(id, indicadorId);
+              vistaActiva = 'evaluacion';
+            }}
+          />
         </div>
 
         <div hidden={panelGrupo !== 'perfiles'}>
-        {#if imparticionElegida}
-          {#key imparticionElegida}
-            <PerfilesGrupo abrir={(id) => { void seleccionarEstudiante(id); vistaActiva = 'evaluacion'; }}
-              perfiles={seguimiento?.perfiles ?? []} {estudiantes}
-              imparticionId={imparticionElegida} indicadores={indicadoresGrupo}
-              actualizado={async () => {
-                await Promise.all([cargarSeguimiento(), seleccionarEstudiante(estudianteElegido)]);
-              }} />
-          {/key}
-        {/if}
-
+          {#if imparticionElegida}
+            {#key imparticionElegida}
+              <PerfilesGrupo
+                abrir={(id) => {
+                  void seleccionarEstudiante(id);
+                  vistaActiva = 'evaluacion';
+                }}
+                perfiles={seguimiento?.perfiles ?? []}
+                {estudiantes}
+                imparticionId={imparticionElegida}
+                indicadores={indicadoresGrupo}
+                actualizado={async () => {
+                  await Promise.all([
+                    cargarSeguimiento(),
+                    seleccionarEstudiante(estudianteElegido),
+                  ]);
+                }}
+              />
+            {/key}
+          {/if}
         </div>
 
         <div hidden={panelGrupo !== 'aula'}>
-        {#if grupo}
-          {#key grupo.id}
-            <AsientosGrupo {grupo} {grupos} {estudiantes} {ultimoLote} actualizar={actualizarEstudiantes}
-              abrir={(id) => { seleccionarEstudiante(id); vistaActiva = 'evaluacion'; }} />
-          {/key}
-        {/if}
-        {#if grupo}
-          {#key grupo.id}
-            <ImportarEstudiantes grupoId={grupo.id} onImportado={async (ids) => {
-              ultimoLote = ids;
-              await actualizarEstudiantes();
-            }} />
-          {/key}
-        {/if}
+          {#if grupo}
+            {#key grupo.id}
+              <AsientosGrupo
+                {grupo}
+                {grupos}
+                {estudiantes}
+                {ultimoLote}
+                actualizar={actualizarEstudiantes}
+                abrir={(id) => {
+                  seleccionarEstudiante(id);
+                  vistaActiva = 'evaluacion';
+                }}
+              />
+            {/key}
+          {/if}
+          {#if grupo}
+            {#key grupo.id}
+              <ImportarEstudiantes
+                grupoId={grupo.id}
+                onImportado={async (ids) => {
+                  ultimoLote = ids;
+                  await actualizarEstudiantes();
+                }}
+              />
+            {/key}
+          {/if}
         </div>
       {/if}
     </div>

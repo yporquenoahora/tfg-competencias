@@ -60,7 +60,7 @@
     expandidas = competencias
       .filter((c) => indicadores(c).some((i) => seleccionados.includes(i.id)))
       .map((c) => c.id);
-    mensaje = 'Configuración recuperada correctamente';
+    mensaje = 'Conjunto de indicadores recuperado';
     errorLocal = '';
   }
 
@@ -89,7 +89,7 @@
       });
 
       configuracionElegida = String(c.id);
-      mensaje = 'Configuración guardada y asociada al módulo correctamente';
+      mensaje = 'Conjunto de indicadores guardado para este módulo';
     } catch (e) {
       errorLocal = e.message;
     } finally {
@@ -111,7 +111,19 @@
 <section class="panel">
   <div class="cabecera">
     <div>
-      <h2>Catálogo de competencias</h2>
+      <h2>Competencias transversales e indicadores</h2>
+      <p>
+  Selecciona los indicadores que quieres observar
+  en tu alumnado. Puedes agruparlos en conjuntos
+  y guardarlos para utilizarlos durante el curso.
+</p>
+
+<p>
+  Las competencias describen capacidades generales;
+  las dimensiones organizan esas capacidades y
+  los indicadores concretan qué comportamientos
+  puedes observar y valorar.
+</p>
       <p>Selecciona competencias completas o indicadores individuales.</p>
     </div>
     <button
@@ -181,7 +193,7 @@
     </div>{/if}
 </section>
 <section class="panel">
-  <h2>Resumen de configuración</h2>
+  <h2>Indicadores seleccionados</h2>
   {#if !seleccionados.length}<p>
       No has seleccionado ningún indicador.
     </p>{:else}{#each activas as c (c.id)}<div class="registro">
@@ -197,14 +209,14 @@
       </div>{/each}{/if}
 </section>
 <section class="panel">
-  <h2>Guardar y recuperar configuraciones</h2>
+  <h2>Mis conjuntos de indicadores</h2>
 
   {#if moduloActual}
     <p>La configuración se asociará a <strong>{moduloActual.nombreModulo}</strong>.</p>
   {/if}
 
   <div class="formulario">
-    <label for="nombre-config">Nombre de configuración</label><input
+    <label for="nombre-config">Nombre del conjunto de indicadores</label><input
       id="nombre-config"
       bind:value={nombre}
       placeholder="Ejemplo: Lenguajes de Marcas - Grupo A"
@@ -214,21 +226,21 @@
       bind:value={descripcion}></textarea><button
       onclick={guardar}
       disabled={guardando || !moduloActual}
-      >{guardando ? 'Guardando...' : 'Guardar nueva configuración'}</button
+      >{guardando ? 'Guardando...' : 'Guardar conjunto de indicadores'}</button
     >
   </div>
   <div class="formulario">
-    <label for="recuperar-config">Configuraciones guardadas</label><select
+    <label for="recuperar-config">Conjuntos de indicadores guardados</label><select
       id="recuperar-config"
       bind:value={configuracionElegida}
-      ><option value="">Selecciona una configuración</option
+      ><option value="">Selecciona un conjunto de indicadores</option
       >{#each configuracionesDelModulo as c (c.id)}<option value={String(c.id)}
           >{c.nombre} ({c.indicadores.length} indicadores)</option
         >{/each}</select
     ><button
       class="secundario"
       onclick={() => recuperar(configuracionElegida)}
-      disabled={!configuracionElegida}>Cargar configuración</button
+      disabled={!configuracionElegida}>Recuperar conjunto</button
     >
   </div>
   {#if mensaje}<p class="exito" role="status">
