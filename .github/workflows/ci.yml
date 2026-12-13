@@ -1,0 +1,87 @@
+
+name: Validacion continua TFG
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  servidor:
+    name: Pruebas del servidor
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: tfg_test
+          POSTGRES_PASSWORD: tfg_test
+          POSTGRES_DB: tfg_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tfg_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://tfg_test:tfg_test@localhost:5432/tfg_test
+
+    defaults:
+      run:
+        working-directory: server
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Generar cliente Prisma
+        run: npx prisma generate
+
+      - name: Aplicar migraciones
+        run: npx prisma migrate deploy
+
+      - name: Ejecutar pruebas del servidor
+        run: npm test
+
+  cliente:
+    name: Pruebas y compilacion del cliente
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: client
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Comprobacion estatica
+        run: npm run check
+
+      - name: Pruebas de agrupacion y perfiles
+        run: node --test tests/atascos.test.mjs
+
+      - name: Compilar aplicacion
+        run: npm run build
