@@ -1,0 +1,7 @@
+﻿"Servicio","Peticiones","Errores","MinMs","MediaMs","P50Ms","P95Ms","MaxMs","Resultado"
+"Catalogo","30","0","50,57","58,55","54,61","86,74","115,46","OK"
+"Configuraciones","30","0","50,55","57,37","52,12","83,32","99,37","OK"
+"Contexto academico","30","0","50,14","55,96","53,31","75,67","97,76","OK"
+"Seguimiento grupal","30","0","61,02","71,56","64,17","111,24","150,6","OK"
+"Propuestas individuales","30","0","51,22","54,57","52,87","67,42","69,27","OK"
+"Dificultades compartidas","30","0","100,16","145,36","116,54","316,34","366,45","OK"

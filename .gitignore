@@ -21,3 +21,5 @@ Thumbs.db
 
 # Configuración local
 .vscode/
+
+server/resultados-integracion-continua.txt
