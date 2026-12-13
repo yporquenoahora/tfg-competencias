@@ -1,329 +1,368 @@
-# Seguimiento de Competencias Transversales en Formación Profesional
+# Seguimiento de competencias transversales en Formación Profesional
 
-Aplicación web para la configuración, observación y seguimiento de competencias transversales del alumnado de Formación Profesional.
+Trabajo Fin de Grado de Ingeniería Informática de la Universidad Internacional de La Rioja (UNIR).
 
-Este proyecto se desarrolla como **Trabajo Fin de Grado (TFG) de Ingeniería Informática** y tiene como finalidad proporcionar al profesorado una herramienta para registrar y analizar la evolución de competencias transversales mediante indicadores observables, actividades y evaluaciones realizadas a lo largo del tiempo.
+**Autora:** Aída Márquez  
+**Curso académico:** 2026–2027
 
-## Descripción del proyecto
+## Descripción
 
-Las competencias transversales, como la autonomía, el trabajo en equipo, la comunicación o la resolución de problemas, desempeñan un papel relevante en la formación del alumnado.
+Aplicación web orientada al registro, análisis y seguimiento de competencias transversales del alumnado de Formación Profesional mediante indicadores observables, rúbricas, actividades y evidencias de aprendizaje.
 
-Sin embargo, su observación y seguimiento pueden resultar difíciles cuando no se dispone de herramientas específicas que permitan registrar evidencias de manera estructurada.
+El prototipo facilita la detección de dificultades individuales y compartidas, la consulta de la evolución temporal y la planificación de actuaciones de refuerzo.
 
-Esta aplicación pretende facilitar ese proceso mediante una plataforma web en la que el docente pueda:
+Se plantea como un instrumento complementario de evaluación formativa. No sustituye los procedimientos oficiales de evaluación ni genera calificaciones curriculares.
 
-- Definir las competencias transversales que desea observar.
-- Asociar indicadores observables a cada competencia.
-- Configurar rúbricas y niveles de desempeño.
-- Registrar actividades y evidencias de aprendizaje.
-- Realizar valoraciones fechadas del alumnado.
-- Consultar la evolución individual y grupal.
-- Relacionar opcionalmente las competencias con resultados de aprendizaje y criterios de evaluación del currículo.
+## Demostración
 
-La herramienta se plantea como un **instrumento complementario de seguimiento formativo**, sin modificar las calificaciones oficiales de los módulos profesionales.
+- Aplicación: https://yporquenoahora.github.io/tfg-competencias/
+- API REST: https://tfg-competencias-api.onrender.com/api/health
+- Repositorio: https://github.com/yporquenoahora/tfg-competencias
+- Instrumento de evaluación docente: https://yporquenoahora.github.io/tfg-evaluacion-docente/
+
+**Advertencia:** el despliegue público es un prototipo académico sin autenticación ni autorización de usuarios. Debe utilizarse exclusivamente con datos sintéticos. No está preparado para almacenar información personal real del alumnado.
+
+## Funcionalidades implementadas
+
+- Catálogo de competencias, dimensiones e indicadores.
+- Configuración de conjuntos de indicadores por impartición.
+- Rúbricas y niveles de desempeño.
+- Gestión de grupos, estudiantes y matrículas.
+- Gestión de actividades y evidencias.
+- Registro individual y en bloque de valoraciones.
+- Consulta y corrección del historial de valoraciones.
+- Seguimiento individual y grupal.
+- Detección de dificultades y situaciones de revisión prioritaria.
+- Análisis de la evolución temporal.
+- Identificación de dificultades compartidas por unidades de trabajo.
+- Agrupamiento de perfiles mediante K-means.
+- Visualización interactiva de agrupamientos mediante D3-force.
+- Vinculación opcional de indicadores con criterios de evaluación.
+- Propuestas de intervención basadas en reglas.
+- Gestión de planes de refuerzo.
+- Programación de hitos de revisión.
+- Generación de informes individuales imprimibles.
 
 ## Contexto educativo
 
-El proyecto toma como referencia el ciclo formativo de Grado Superior de **Desarrollo de Aplicaciones Multiplataforma (DAM)** y, concretamente, el módulo profesional **0373. Lenguajes de Marcas y Sistemas de Gestión de Información**.
+El caso de estudio toma como referencia el módulo profesional 0373, Lenguajes de Marcas y Sistemas de Gestión de Información, presente en ciclos formativos de la familia profesional de Informática y Comunicaciones.
 
-Este contexto se utilizará para definir ejemplos de competencias, indicadores, actividades y casos de prueba.
+El modelo permite configurar otros módulos, competencias e indicadores. Los vínculos curriculares son orientativos y no establecen una equivalencia automática entre las valoraciones competenciales y las calificaciones oficiales.
 
-La aplicación está diseñada para que sus elementos de seguimiento puedan configurarse y adaptarse a otros módulos o contextos de Formación Profesional.
+## Arquitectura y tecnologías
 
-## Tecnologías utilizadas
+La aplicación sigue una arquitectura cliente-servidor con comunicación mediante servicios REST y documentos JSON.
 
 | Componente | Tecnología |
 |---|---|
-| Frontend | Svelte |
-| Herramienta de desarrollo frontend | Vite |
-| Backend | Node.js |
-| API REST | Express |
-| Base de datos | PostgreSQL |
-| ORM y migraciones | Prisma |
-| Lenguaje principal | JavaScript |
+| Interfaz | Svelte 5 |
+| Desarrollo y compilación | Vite 8 |
+| Visualización interactiva | D3-force |
+| Servidor | Node.js y Express 5 |
+| Persistencia | PostgreSQL |
+| ORM y migraciones | Prisma 7 |
+| Lenguajes | JavaScript y TypeScript |
+| Pruebas automatizadas | Node.js Test Runner |
+| Automatización de navegador | Playwright |
 | Control de versiones | Git y GitHub |
+| Despliegue del cliente | GitHub Pages |
+| Despliegue del servidor y base de datos | Render |
 
-## Arquitectura general
-
-La aplicación sigue una arquitectura cliente-servidor.
-
-```text
-┌───────────────────────┐
-│   Frontend (Svelte)   │
-│   Interfaz del docente│
-└───────────┬───────────┘
-            │ HTTP / JSON
-            ▼
-┌───────────────────────┐
-│    Backend (Express)  │
-│        API REST       │
-└───────────┬───────────┘
-            │ Prisma ORM
-            ▼
-┌───────────────────────┐
-│      PostgreSQL       │
-│   Persistencia datos  │
-└───────────────────────┘
-```
-
-El frontend consume los servicios REST del backend, que se encarga de gestionar el acceso a los datos mediante Prisma.
-
-## Estado del desarrollo
-
-El proyecto se encuentra en una **fase inicial de implementación**.
-
-### Implementado y comprobado
-
-- [x] Creación del proyecto frontend con Svelte y Vite.
-- [x] Configuración del servidor backend con Node.js y Express.
-- [x] Comunicación entre frontend y backend.
-- [x] Instalación y configuración de PostgreSQL.
-- [x] Integración de Prisma con PostgreSQL.
-- [x] Creación inicial de los modelos `Competencia` e `Indicador`.
-- [x] Aplicación de migraciones de base de datos.
-- [x] Comprobación de consultas a PostgreSQL desde Node.js.
-- [x] API REST para consultar competencias transversales.
-- [x] API REST para registrar competencias transversales.
-
-### En desarrollo o pendiente de validación
-
-- [ ] Interfaz de gestión de competencias en Svelte.
-- [ ] Gestión de indicadores observables.
-- [ ] Configuración de rúbricas y niveles de desempeño.
-- [ ] Gestión de actividades y evidencias.
-- [ ] Registro de observaciones y evaluaciones fechadas.
-- [ ] Visualización de la evolución individual y grupal.
-- [ ] Vinculación opcional con elementos curriculares.
-- [ ] Autenticación y autorización de docentes.
-- [ ] Pruebas automatizadas de backend y frontend.
-
-## Estructura del proyecto
+## Estructura del repositorio
 
 ```text
 tfg-competencias/
-├── client/                  # Aplicación frontend Svelte
+├── client/
 │   ├── src/
 │   ├── package.json
-│   └── ...
-│
-├── server/                  # API REST Express
+│   └── vite.config.ts
+├── server/
 │   ├── prisma/
-│   │   ├── schema.prisma    # Modelos de datos
-│   │   └── migrations/      # Migraciones
+│   │   ├── schema.prisma
+│   │   ├── migrations/
+│   │   └── seed.js
 │   ├── src/
-│   │   ├── index.js         # Servidor y rutas
-│   │   └── db.js            # Conexión Prisma
-│   ├── package.json
-│   └── ...
-│
+│   │   ├── analisis/
+│   │   └── index.js
+│   ├── scripts/
+│   ├── demo/
+│   ├── test/
+│   └── package.json
+├── LICENSE
 └── README.md
 ```
 
-Esta estructura podrá evolucionar conforme se incorporen nuevas funcionalidades.
+## Instalación local
 
-## Requisitos previos
+### 1. Requisitos previos
 
-Para ejecutar el proyecto en un entorno local se necesita:
-
-- Node.js compatible con las dependencias del proyecto.
+- Node.js 24 LTS recomendado.
 - npm.
 - PostgreSQL.
-- Git, opcional para la ejecución local.
+- Git.
 
-## Instalación y ejecución
-
-### 1. Clonar el repositorio
+### 2. Clonar el repositorio
 
 ```bash
-git clone https://github.com/USUARIO/NOMBRE-REPOSITORIO.git
-cd NOMBRE-REPOSITORIO
+git clone https://github.com/yporquenoahora/tfg-competencias.git
+cd tfg-competencias
 ```
 
-Sustituir la URL de ejemplo por la dirección real del repositorio.
+### 3. Preparar PostgreSQL
 
-### 2. Configurar PostgreSQL
-
-Crear un usuario y una base de datos para la aplicación:
+Desde una sesión de PostgreSQL con permisos administrativos:
 
 ```sql
-CREATE USER tfg_app WITH PASSWORD 'CONTRASENA_SEGURA';
+CREATE USER tfg_app WITH PASSWORD 'CONTRASENA_LOCAL_SEGURA';
 CREATE DATABASE tfg_competencias OWNER tfg_app;
 ```
 
-Estas instrucciones son un ejemplo de configuración local. Se recomienda utilizar credenciales propias y no incluirlas en el repositorio.
+Utilizar credenciales propias. No incorporar contraseñas reales al repositorio.
 
-### 3. Configurar el backend
+### 4. Configurar el servidor
 
 ```bash
 cd server
-npm install
+npm ci
 ```
 
-Crear un archivo `.env` dentro de `server`:
+Crear el archivo `server/.env`:
 
 ```env
-DATABASE_URL="postgresql://tfg_app:TU_CONTRASENA@localhost:5432/tfg_competencias"
+DATABASE_URL="postgresql://tfg_app:CONTRASENA_LOCAL_SEGURA@localhost:5432/tfg_competencias"
 PORT=3000
 ```
 
-Sustituir `TU_CONTRASENA` por la contraseña configurada en PostgreSQL.
+Si la contraseña contiene caracteres reservados de una URL, deben codificarse adecuadamente.
 
-Aplicar las migraciones existentes:
+Aplicar las migraciones y generar Prisma Client:
 
 ```bash
 npx prisma migrate deploy
-```
-
-Generar Prisma Client:
-
-```bash
 npx prisma generate
 ```
 
-Iniciar el servidor:
+### 5. Cargar datos sintéticos
+
+Desde el directorio `server`:
 
 ```bash
-npm run dev
+node prisma/seed.js
+node scripts/seed-competencias.mjs
+node scripts/preparar-demo.mjs
 ```
 
-La API estará disponible en:
+Para incorporar los escenarios de análisis por unidades de trabajo:
 
-`http://localhost:3000`
+```bash
+node scripts/preparar-demo.mjs --unidades-lm
+```
 
-### 4. Configurar el frontend
+### 6. Iniciar el servidor
 
-Desde otra terminal:
+```bash
+npm start
+```
+
+Comprobar la disponibilidad de la API:
+
+http://localhost:3000/api/health
+
+### 7. Iniciar el cliente
+
+Desde otra terminal, situada en la raíz del repositorio:
 
 ```bash
 cd client
-npm install
+npm ci
 npm run dev
 ```
 
-La aplicación frontend estará disponible normalmente en:
+Abrir la dirección indicada por Vite. La configuración del proyecto utiliza la ruta base `/tfg-competencias/`.
 
-`http://localhost:5173`
+## Escenarios de demostración
 
-## Recorrido por la aplicación
+Los datos utilizados para la validación son sintéticos y representan diferentes situaciones de seguimiento docente.
 
-- **Alumno** permite seleccionar a un estudiante, revisar su historial y registrar observaciones en el módulo activo.
-- **Grupo** muestra el seguimiento agregado del módulo y ofrece acceso a las fichas individuales.
-- **Grupo actual** cambia el grupo de trabajo. Con **Nuevo grupo** puedes crear otro e indicar su ciclo. Cada grupo tiene sus propias matrículas e imparticiones.
-- El selector **Módulo activo** de la cabecera cambia el contexto en todas las vistas. **Catálogo** permite guardar una selección de indicadores para ese módulo.
-- Para incorporar un módulo nuevo al grupo actual, abre **Módulos** o pulsa **Añadir módulo**. Busca el módulo por nombre, especialidad (INF, SAI o TEC) entre las fichas compatibles con el ciclo del grupo activo. Abre la ficha para consultar los resultados de aprendizaje y criterios de evaluación. Pulsa **Añadir al grupo** para activar el módulo con su currículo y pasar a **Catálogo**.
+### Demostración básica
 
-La primera carga curricular cubre las atribuciones identificadas en los reales decretos 497–500/2024, el curso de especialización en Python y las optativas madrileñas CMO-310 a CMO-318. Para Tecnología, la ficha del proyecto colaborativo de grado básico identifica la atribución vinculada al ámbito de Ciencias Aplicadas. Las fichas mantienen la fuente del currículo y la atribución por ciclo. Las variantes con el mismo código y resultados de aprendizaje distintos se mantienen como fichas independientes. Cuando la fuente repite una etiqueta, se añade un sufijo interno para distinguir ambas entradas.
+```bash
+node scripts/preparar-demo.mjs
+```
 
-El alta desde la interfaz registra el currículo y la impartición en una misma operación. Para asociar un indicador concreto a un criterio curricular, se utiliza la API `POST /api/indicadores/:id/criterios` con `criterioId`.
+Genera cinco grupos ficticios y observaciones correspondientes a dos quincenas.
 
-## Demo de defensa
+Permite consultar situaciones de dificultad, evolución posterior, ausencia de observaciones y planes de refuerzo.
 
-Con la base configurada y las migraciones aplicadas, ejecuta `node scripts/preparar-demo.mjs` desde `server`. Se crean cinco grupos identificados con «· Demo», sus matrículas, una impartición y dos quincenas de observaciones sintéticas de septiembre de 2026. Volver a ejecutar el comando conserva los grupos demo que ya existen. Los CSV de `server/demo` también se pueden usar por separado para ensayar la importación manual en **Grupo**.
+### Recorridos funcionales
 
-1. Abre **Curso** y pulsa **Ver dificultad compartida**. En Lenguajes de Marcas aparecen 8 alumnos con dificultad de 19 observados. Hay un alumno sin observaciones.
-2. Selecciona la celda de una impartición. **Grupo** abre esa quincena con un gráfico por indicador y sus referentes curriculares, si están vinculados. Se cuentan las últimas observaciones por alumno e indicador durante el periodo. La revisión prioritaria usa también la observación inmediatamente anterior si precede al intervalo.
-3. Vuelve a **Curso** y pulsa **Ver evolución tras el refuerzo**. En la segunda quincena quedan 3 de 19 con dificultades. En el detalle, abre un alumno con refuerzo y registra si queda pendiente, en progreso o revisado. El panel muestra el estado actual del plan.
-4. En **Alumno**, amplía el intervalo de informe a `01/09/2026–30/09/2026` y genera el documento imprimible para ver ambas observaciones. **Reiniciar vista** limpia los filtros de la línea temporal y mantiene los datos registrados.
+```bash
+node scripts/preparar-demo.mjs --recorridos
+```
 
-Desde **Curso → Añadir hito de revisión**, elige el grupo y el módulo, una fecha entre septiembre y junio y qué revisar. Por ejemplo, programa «Validación XML antes de la entrega» con una nota sobre los errores que interesa observar. La línea temporal cuenta los hitos pendientes incluso en quincenas sin valoraciones. **Abrir seguimiento** lleva a la quincena del hito y **Marcar revisado** registra que el docente ha hecho la comprobación.
+Genera cinco grupos de demostración con actividades, evidencias, valoraciones y refuerzos.
 
-El gráfico de **Curso** muestra una impartición cada vez. Las barras agrupan al alumnado según el balance de entradas y salidas del nivel de dificultad en los mismos indicadores respecto a la quincena anterior. La línea indica el porcentaje con alguna dificultad entre el alumnado observado. Una quincena sin datos se distingue de un 0 %. Las actividades que aparecen proceden de las evidencias vinculadas a observaciones del periodo. Los grupos sin módulo se muestran aparte. Un módulo del catálogo puede existir sin impartición, y requiere asociarse a un grupo para registrar seguimiento.
+### Simulación de un curso académico
 
-### Ejercicios y recorridos de demostración
+```bash
+node scripts/preparar-demo.mjs --curso-completo
+```
 
-En **Alumno → Nueva valoración → Ejercicio y evidencia**, puedes reutilizar una evidencia o evaluar un ejercicio nuevo o existente. Guarda la descripción de la evaluación y, opcionalmente, un enlace HTTP o HTTPS a la entrega. El historial permite abrir ese enlace. La gráfica usa las fechas de las observaciones.
+Genera observaciones distribuidas entre septiembre y junio para explorar la evolución temporal y comparar periodos.
 
-`server/demo/recorridos-demo.json` contiene cinco grupos ficticios con dos ejercicios por impartición, 20 estudiantes por grupo, niveles y comentarios por ejercicio, refuerzos y un caso sin observaciones en cada grupo. Desde `server`, ejecuta `node scripts/preparar-demo.mjs --recorridos` para crear un escenario identificado como «Recorridos · Demo» junto al escenario anterior. Si ya existe, el comando conserva los datos guardados.
+### Dificultades por unidades de trabajo
 
-Para simular de septiembre a junio, ejecuta `node scripts/preparar-demo.mjs --curso-completo` desde `server`. Se añaden cinco grupos identificados con «Curso completo · Demo» y observaciones quincenales. En **Curso → Escenarios de demo → Ver simulación de curso completo** puedes aislarlos. Si abres un alumno en una impartición distinta a aquella en la que fue valorado, la ficha ofrece un acceso directo a las otras imparticiones con historial.
+```bash
+node scripts/preparar-demo.mjs --unidades-lm
+```
 
-### Dificultades comunes por unidad de trabajo
+Genera tres grupos ficticios de ASIR, DAM y DAW, con veinte estudiantes por grupo y actividades distribuidas en doce unidades de trabajo.
 
-Aplica las migraciones y ejecuta `node scripts/preparar-demo.mjs --unidades-lm` desde `server`. Crea tres grupos sintéticos de Lenguajes de Marcas (ASIR, DAM y DAW), con 20 alumnos por grupo y entregas de septiembre a junio en las 12 unidades de la programación aportada para DAW. La secuencia se reutiliza como escenario simulado de ASIR y DAM.
+En el escenario de referencia, el motivo «Validación y comprobación» permite explorar dificultades que afectan a treinta estudiantes y ochenta y cinco entregas de un conjunto de seiscientas ochenta entregas observadas.
 
-En **Dificultades**, el filtro **Validación y comprobación** muestra 30 alumnos y 85 entregas afectadas de 680 observadas en 9 combinaciones de impartición y unidad (UT3, UT7 y UT9 en los tres grupos). Una entrega con varios indicadores bajos se cuenta una sola vez en los totales. Una ausencia de entrega queda fuera del denominador de evidencias observadas.
+Estos resultados corresponden al escenario sintético original y pueden variar si se modifican posteriormente sus datos.
 
-La gráfica agrupa los perfiles alumno–impartición con K-means (hasta tres clústeres), usando para cada motivo su proporción de entregas afectadas sobre las observadas. El diagrama de fuerza coloca las burbujas según la proporción de entregas afectadas por el motivo elegido (X) y la proporción con alguna dificultad (Y). Las fuerzas separan nodos próximos; la ficha muestra los valores exactos. El tamaño representa los perfiles en el clúster y, al abrirlo, las entregas afectadas de cada perfil. Se requieren observaciones en tres unidades para incluir un perfil. La clasificación del motivo se registra por el docente desde **Alumno**, al valorar un ejercicio. Los casos con valores 1 o 2 pueden clasificarse y los ejercicios nuevos admiten número de unidad.
+Los scripts conservan los grupos de demostración que ya existen. Para reproducir las condiciones iniciales se recomienda utilizar una base de datos independiente.
 
-### Trazabilidad curricular y programación didáctica
+## Recorrido funcional recomendado
 
-El currículo se almacena como **módulo → resultado de aprendizaje → criterio de evaluación**. Cada CE pertenece a un RA. La tabla `IndicadorCriterio` relaciona indicadores de seguimiento con CE y las vistas filtran las asociaciones por el currículo de la impartición activa. Los vínculos se dan de alta mediante `POST /api/indicadores/:id/criterios` o se preparan en la carga sintética. Son asociaciones pedagógicas orientativas.
+1. Seleccionar un grupo y una impartición con datos de demostración.
+2. Consultar el catálogo y el conjunto de indicadores.
+3. Abrir la ficha de un estudiante con valoraciones.
+4. Consultar su historial y evolución.
+5. Identificar dificultades y propuestas de refuerzo.
+6. Consultar el seguimiento grupal.
+7. Explorar la evolución durante el curso.
+8. Analizar dificultades compartidas por unidades de trabajo.
+9. Consultar los referentes curriculares.
+10. Generar un informe individual imprimible.
 
-El circuito de evidencias es **actividad de la impartición → evidencia de un alumno → valoración del indicador**. Para documentar la programación didáctica, declara en ella qué **unidad de trabajo** incluye cada actividad, qué RA y CE se trabajan y qué instrumento recoge la evidencia. En esta versión se puede identificar la unidad en el título o la descripción de la actividad. El modelo carece de una entidad «Unidad de trabajo» y de una relación directa actividad–CE. La asociación por indicador permanece diferenciada de una calificación curricular.
+## Algoritmos de análisis
 
-## API REST inicial
+El prototipo incorpora mecanismos de análisis para:
 
-Actualmente se dispone de los siguientes endpoints:
+- Clasificación de dificultades individuales.
+- Agregación de observaciones por indicador.
+- Comparación de valoraciones individuales.
+- Comparación de periodos quincenales.
+- Identificación de dificultades compartidas.
+- Agrupamiento de perfiles mediante K-means.
+- Generación de propuestas de intervención.
 
-| Método | Ruta | Descripción |
+Los niveles 1 y 2 de la escala de desempeño se consideran situaciones de dificultad.
+
+La clasificación distingue entre ausencia de evidencias, ausencia de alerta, atención inicial y revisión prioritaria.
+
+Los resultados constituyen indicadores de apoyo a la decisión docente. No representan diagnósticos ni predicciones del rendimiento académico.
+
+## Modelo de datos
+
+El esquema relacional contiene 22 entidades, organizadas en torno a cuatro ámbitos:
+
+- Catálogo y configuración competencial.
+- Contexto académico, actividades y evidencias.
+- Valoraciones, rúbricas e intervención.
+- Referentes curriculares.
+
+La definición completa se encuentra en `server/prisma/schema.prisma`.
+
+Las migraciones de Prisma documentan la evolución de la estructura física de la base de datos.
+
+## API REST
+
+La implementación de los servicios se encuentra en `server/src/index.js`.
+
+Ejemplos de rutas:
+
+| Método | Ruta | Finalidad |
 |---|---|---|
-| GET | `/api/health` | Comprueba el funcionamiento del servidor |
-| GET | `/api/competencias` | Obtiene las competencias y sus indicadores |
-| POST | `/api/competencias` | Registra una nueva competencia |
+| GET | `/api/health` | Disponibilidad del servidor |
+| GET | `/api/competencias` | Catálogo competencial |
+| GET | `/api/configuraciones` | Configuraciones de seguimiento |
+| GET | `/api/grupos` | Grupos académicos |
+| GET | `/api/grupos/:grupoId/estudiantes` | Contexto académico del grupo |
+| GET | `/api/imparticiones/:id/seguimiento` | Seguimiento grupal |
+| GET | `/api/estudiantes/:id/propuestas-refuerzo` | Propuestas de intervención |
+| GET | `/api/curso/atascos` | Dificultades compartidas |
+| POST | `/api/indicadores/:id/criterios` | Asociación curricular |
 
-### Ejemplo de creación de una competencia
+La consulta de propuestas requiere el parámetro `imparticionId`. El análisis de dificultades compartidas requiere el parámetro `curso`.
 
-Petición:
-
-```http
-POST /api/competencias
-Content-Type: application/json
-```
-
-Cuerpo:
-
-```json
-{
-  "nombre": "Trabajo en equipo",
-  "descripcion": "Capacidad para colaborar y coordinar tareas con otras personas."
-}
-```
-
-La API devuelve la competencia creada junto con su identificador y fecha de registro.
-
-**Nota:** los endpoints actuales forman parte de un prototipo de desarrollo local y todavía no incorporan autenticación. No deben exponerse públicamente sin las medidas de seguridad correspondientes.
-
-## Modelo de datos inicial
-
-El primer esquema relacional incluye dos entidades principales:
-
-**Competencia**
-
-Representa una competencia transversal definida por el docente. Contiene un identificador, nombre, descripción opcional y fecha de creación.
-
-**Indicador**
-
-Representa una conducta o característica observable asociada a una competencia. Cada competencia puede tener varios indicadores.
-
-La relación entre ambas entidades es de **uno a muchos (1:N)**.
-
-En fases posteriores se ampliará el modelo con rúbricas, actividades, estudiantes, evidencias, observaciones y relaciones curriculares.
+La especificación detallada de entidades, relaciones y servicios se recoge en el anexo técnico de la memoria del TFG.
 
 ## Pruebas y validación
 
-Durante el desarrollo se realizan comprobaciones incrementales de funcionamiento, entre ellas:
+### Pruebas automatizadas del servidor
 
-- Disponibilidad de la API REST.
-- Comunicación entre Svelte y Express.
-- Conexión del backend con PostgreSQL.
-- Aplicación de migraciones mediante Prisma.
-- Consulta y creación de competencias.
-- Persistencia de los registros en la base de datos.
+```bash
+cd server
+npm test
+```
 
-Se prevé incorporar pruebas automatizadas y ampliar la validación funcional conforme avance el proyecto.
+En la fase de consolidación técnica se superaron 61 pruebas automatizadas.
 
-## Alcance del TFG
+### Cobertura de los módulos de análisis
 
-El objetivo principal es diseñar e implementar un prototipo funcional que permita gestionar el seguimiento de competencias transversales en Formación Profesional.
+```bash
+node --test --experimental-test-coverage --test-coverage-include="src/**/*.js" test/analisis.test.js test/periodos.test.js
+```
 
-La validación se centrará en el funcionamiento técnico de la aplicación y en escenarios de uso representativos con datos de prueba.
+La ejecución de referencia de las 39 pruebas de análisis obtuvo:
 
-No se pretende demostrar experimentalmente una mejora del rendimiento académico ni sustituir los procedimientos oficiales de evaluación.
+| Métrica | Cobertura |
+|---|---:|
+| Líneas | 91,67 % |
+| Ramas | 98,36 % |
+| Funciones | 92,31 % |
+
+Estos porcentajes corresponden al alcance específico de dicha ejecución, no a la totalidad del sistema.
+
+### Comprobación y compilación del cliente
+
+```bash
+cd client
+npm run check
+npm run build
+```
+
+### Validación complementaria
+
+Se han realizado comprobaciones de integración REST, pruebas funcionales locales y en producción, comprobaciones de integridad referencial y pruebas de regresión.
+
+También se ha comprobado la reproducción del modelo de persistencia en una base de datos independiente mediante las 17 migraciones existentes en la versión evaluada.
+
+Los resultados detallados y sus limitaciones se documentan en la memoria del TFG.
+
+## Despliegue
+
+El cliente se publica mediante GitHub Pages.
+
+El servidor Express y la base de datos PostgreSQL se alojan en Render.
+
+Las credenciales de conexión se gestionan mediante variables de entorno y no deben incorporarse al código fuente.
+
+Las migraciones de producción deben aplicarse de manera controlada, previa comprobación de los datos existentes y realización de una copia de seguridad.
+
+## Limitaciones
+
+- Ausencia de autenticación y autorización.
+- Uso exclusivo de datos sintéticos en la demostración pública.
+- Validación educativa exploratoria.
+- Ausencia de evidencia experimental sobre mejora del rendimiento académico.
+- Agrupamiento descriptivo de perfiles, sin finalidad diagnóstica.
+- Propuestas de intervención sujetas al criterio profesional del docente.
+- Instalación nativa documentada, sin distribución mediante Docker Compose.
 
 ## Licencia
 
-Licencia pendiente de definir.
+El código propio del proyecto se distribuye bajo la licencia MIT. Véase el archivo `LICENSE`.
 
-## Estado del repositorio
+Las dependencias externas conservan sus respectivas licencias.
 
-**Proyecto académico en desarrollo.** La estructura, las funcionalidades y la documentación podrán modificarse durante la implementación del TFG.
+## Autoría
+
+Aída Márquez.
+
+Trabajo Fin de Grado de Ingeniería Informática.
+
+Universidad Internacional de La Rioja (UNIR), curso 2026–2027.
