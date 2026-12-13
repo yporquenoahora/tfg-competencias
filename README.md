@@ -365,4 +365,45 @@ Aída Márquez.
 
 Trabajo Fin de Grado de Ingeniería Informática.
 
-Universidad Internacional de La Rioja (UNIR), curso 2026–2027.
+## Validación técnica
+
+El proyecto dispone de 68 pruebas automatizadas:
+
+| Batería | Pruebas superadas |
+|---|---:|
+| Algoritmos de seguimiento | 20/20 |
+| Análisis por periodos | 19/19 |
+| Validaciones de integridad | 21/21 |
+| Conexión con PostgreSQL | 1/1 |
+| Agrupación K-means y construcción de perfiles | 7/7 |
+| **Total** | **68/68** |
+
+### Ejecución de las pruebas del servidor
+
+Desde el directorio `server`, con PostgreSQL disponible y la configuración del entorno establecida:
+
+`npm test`
+
+### Ejecución de las pruebas del cliente
+
+Desde el directorio `client`:
+
+`node --test tests/atascos.test.mjs`
+
+### Integración continua
+
+El flujo `.github/workflows/ci.yml` automatiza la instalación de dependencias, la preparación de una instancia temporal de PostgreSQL, la aplicación de migraciones, las pruebas del servidor y del cliente, la comprobación estática y la compilación.
+
+El flujo de integración continua es independiente del proceso de despliegue.
+
+### Validaciones complementarias
+
+- Integración REST local: 20/20 comprobaciones.
+- Validación REST en producción: 17/17 comprobaciones.
+- Consistencia entre seguimiento grupal y propuestas individuales: 105/105 comprobaciones.
+- Rendimiento: 360 peticiones satisfactorias en dos escenarios experimentales.
+- Compatibilidad con Chrome, Edge y Firefox: 21/21 comprobaciones.
+- Reproducibilidad: 17/17 comprobaciones.
+- Validación del informe PDF: 8/8 comprobaciones.
+
+Los resultados corresponden a escenarios experimentales con datos sintéticos. No constituyen una certificación de seguridad ni de rendimiento bajo carga concurrente.
